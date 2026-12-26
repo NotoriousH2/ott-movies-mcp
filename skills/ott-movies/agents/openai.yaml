@@ -1,0 +1,4 @@
+interface:
+  display_name: "내 OTT 영화 찾기"
+  short_description: "구독 중인 OTT에서 볼 수 있는 영화를 검색하고 취향에 맞게 추천합니다"
+  default_prompt: "$ott-movies로 오늘 저녁 구독 중인 서비스에서 볼 영화를 골라 줘."

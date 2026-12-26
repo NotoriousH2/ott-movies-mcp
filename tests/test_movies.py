@@ -1,0 +1,97 @@
+import json
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills" / "ott-movies" / "scripts"))
+import catalog
+from movies import find_movies
+
+
+def film(name="별", year=2020, minutes=100, service="tvk", rating=7):
+    return catalog.movie(name, None, year, minutes, ["SF"], "", rating, {service: None}, "https://example.org")
+
+
+class Movies(unittest.TestCase):
+    @patch("catalog.fetch", side_effect=AssertionError("unexpected web request"))
+    def test_ask_before_search(self, fetch):
+        for services in (None, [], ["티빙", "모르는 서비스"]):
+            self.assertEqual(find_movies(services)["status"], "ask_subscriptions")
+        self.assertEqual(find_movies(["왓챠"], min_year=2015, max_year=2000)["status"], "invalid_filter")
+        self.assertEqual(find_movies(["왓챠"], genres=["잘못된 장르"])["status"], "invalid_filter")
+        fetch.assert_not_called()
+
+    @patch("movies.justwatch", return_value=[])
+    def test_aliases_and_plan(self, lookup):
+        result = find_movies(["Netflix", "넷플릭스 광고형", "티빙", "TVING", "Apple TV+", "프라임비디오"])
+        self.assertEqual(lookup.call_args.args[0], ["nfa", "tvk", "atp", "prv"])
+        self.assertEqual(result["status"], "no_match")
+
+    @patch("catalog.fetch")
+    def test_only_subscribed_and_current(self, fetch):
+        content = dict(title="영화", genres=[dict(shortName="scf")], fullPath="/kr/영화/test")
+        offers = [dict(package=dict(shortName=service), monetizationType=mode, availableTo=end)
+                  for service, mode, end in [("wac", "FLATRATE", None), ("tvk", "RENT", None),
+                                             ("atp", "BUY", None), ("nfx", "FLATRATE", "2000-01-01")]]
+        node = dict(content=content, objectType="MOVIE", offers=offers)
+        def reply():
+            return json.dumps(dict(data=dict(popularTitles=dict(edges=[dict(node=node)]))))
+        fetch.return_value = reply()
+        self.assertFalse(find_movies(["티빙", "애플TV", "Netflix"])["movies"])
+        offers.append(dict(package=dict(shortName="tvk"), monetizationType="FLATRATE",
+                           standardWebURL="https://tving.com.example.org/fake"))
+        fetch.return_value = reply()
+        answer = find_movies(["티빙"])["movies"][0]
+        self.assertEqual(answer["streaming"], {"티빙": answer["sources"][0]})
+        node["objectType"] = "SHOW"
+        fetch.return_value = reply()
+        self.assertFalse(find_movies(["티빙"])["movies"])
+
+    @patch("movies.justwatch")
+    def test_preferences(self, lookup):
+        lookup.return_value = [film("본 영화"), film("늦게", minutes=101), film("불명", minutes=None),
+                               film("옛날", year=1999), film(), film("혜성", rating=8)]
+        result = find_movies(["티빙"], watched=["본영화"], min_year=2000, max_year=2020,
+                             max_minutes=100, genres=["sf"])
+        self.assertEqual([x["title"] for x in result["movies"]], ["혜성", "별"])
+        self.assertFalse(find_movies(["티빙"], avoid_genres=["SF"])["movies"])
+
+    @patch("movies.coupang")
+    @patch("movies.justwatch")
+    def test_exact_title_and_dedup(self, lookup, kino):
+        lookup.return_value = [film("별똥별", rating=9), film(), film(year=1999), film("다른 영화")]
+        kino.return_value = ([film(service="cou")], [])
+        result = find_movies(["티빙", "쿠플"], title="별")["movies"]
+        self.assertEqual([m["title"] for m in result], ["별", "별", "별똥별"])
+        self.assertEqual(set(result[0]["streaming"]), {"쿠팡플레이", "티빙"})
+
+    @patch("movies.justwatch", side_effect=TimeoutError)
+    def test_failure_is_distinct_from_no_matches(self, lookup):
+        self.assertEqual(find_movies(["티빙"])["status"], "unavailable")
+        with patch("movies.coupang", return_value=([film(service="cou")], [])):
+            self.assertEqual(find_movies(["쿠플", "티빙"])["status"], "partial")
+
+    @patch("catalog.fetch")
+    def test_kino_details(self, fetch):
+        offer = dict(providerId=14, monetizationType="streaming")
+        item = {"__typename": "MovieOutput", "id": "314", "titleKr": "달", "contentTypes": ["영화"],
+                "vodOfferItems": [offer], "showTime": 90, "openYear": "2024"}
+        def check():
+            catalog._cache.clear()
+            payload = json.dumps([1, json.dumps(item)])
+            fetch.return_value = "<script>self.__next_f.push(" + payload + ")</script>"
+            return find_movies(["쿠팡 플레이"], title="달", kinolights_ids=[314])["movies"]
+        self.assertEqual(check()[0]["minutes"], 90)
+        item["contentTypes"] = ["드라마"]
+        self.assertFalse(check())
+        item["contentTypes"] = ["영화"]
+        offer["monetizationType"] = "rental"
+        self.assertFalse(check())
+        offer.update(monetizationType="streaming", expireDate="2001-01-01")
+        self.assertFalse(check())
+        catalog._cache.clear()
+
+
+if __name__ == "__main__":
+    unittest.main()

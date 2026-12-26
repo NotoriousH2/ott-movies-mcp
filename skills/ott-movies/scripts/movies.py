@@ -1,0 +1,130 @@
+"""Shared MCP/CLI movie selection."""
+import argparse
+import json
+import sys
+from typing import Any
+
+from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, today
+
+QUESTION = (
+    "어떤 OTT를 구독하고 계세요? 넷플릭스, 왓챠, 티빙, 웨이브, 쿠팡플레이, "
+    "애플TV, 아마존 프라임 비디오 중 여러 개를 골라도 됩니다. "
+    "찾는 제목이나 원하는 장르·분위기·상영시간도 있으면 알려주세요."
+)
+ALIASES = {key(alias): code for code, (name, _, *aliases) in SERVICES.items()
+           for alias in [code, name, *aliases]}
+GENRE_NAMES = {key(s): name for code, name in GENRES.items() for s in (code, name)}
+GENRE_NAMES.update({"애니": "애니메이션", "스릴": "스릴러", "멜로": "로맨스",
+                    "호러": "공포", "다큐": "다큐멘터리", "코메디": "코미디"})
+
+
+def movie_options() -> dict[str, Any]:
+    """Return the subscription question and supported search filters for Korea."""
+    return dict(question=QUESTION, region="KR", services=[s[0] for s in SERVICES.values()],
+                genres=list(GENRES.values()))
+
+
+def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, limit):
+    chosen = {}
+    query = key(title)
+    for film in films:
+        name = key(film["title"])
+        original = key(film["original_title"] or "")
+        year, runtime = film["year"], film["minutes"]
+        if not name or not film["streaming"] or name in watched or (original and original in watched):
+            continue
+        if query and query not in name and query not in original:
+            continue
+        if max_minutes and (not runtime or runtime > max_minutes):
+            continue
+        if (min_year and (not year or year < min_year)) or (max_year and (not year or year > max_year)):
+            continue
+        tags = set(film["genres"])
+        if (genres and not tags.intersection(genres)) or tags.intersection(avoid):
+            continue
+        identity = (name, year)
+        if identity in chosen:
+            prior = chosen[identity]
+            prior["streaming"].update(film["streaming"])
+            prior["sources"] = list(dict.fromkeys(prior["sources"] + film["sources"]))
+            continue
+        chosen[identity] = film
+
+    def rank(film):
+        names = (key(film["title"]), key(film["original_title"] or ""))
+        return (bool(query and query in names), len(genres.intersection(film["genres"])),
+                film["imdb"] or 0)
+    return sorted(chosen.values(), key=rank, reverse=True)[:limit]
+
+
+def find_movies(subscriptions: list[str] | None = None, title: str = "",
+                genres: list[str] | None = None, avoid_genres: list[str] | None = None,
+                watched: list[str] | None = None, max_minutes: int | None = None,
+                min_year: int | None = None, max_year: int | None = None,
+                limit: int = 5, kinolights_ids: list[int] | None = None) -> dict[str, Any]:
+    """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
+    subscriptions는 서비스 이름 배열. genres는 하나 이상 일치, avoid_genres와 watched(제목)는 제외.
+    연도와 분은 경계 포함, limit 1~15. 쿠팡플레이는 기본 인기 순위만 조회.
+    순위 외에는 웹 검색으로 확인한 kinolights.com/season/숫자의 숫자를 kinolights_ids에 전달(최대 12개).
+    status=unavailable은 조회 실패, partial은 일부 실패. warnings를 확인해 제공 여부를 단정하지 않는다.
+    """
+    if not subscriptions:
+        return dict(status="ask_subscriptions", **movie_options())
+    unknown = [s for s in subscriptions if key(s) not in ALIASES]
+    if unknown:
+        return dict(status="ask_subscriptions", unknown=unknown, **movie_options())
+    codes = list(dict.fromkeys(ALIASES[key(s)] for s in subscriptions))
+    if "nfa" in codes and "nfx" in codes:
+        codes.remove("nfx")
+    genres, avoid_genres = genres or [], avoid_genres or []
+    unsupported = [s for s in genres + avoid_genres if key(s) not in GENRE_NAMES]
+    if unsupported:
+        return dict(status="invalid_filter", unknown=unsupported, genres=list(GENRES.values()))
+    wanted = {GENRE_NAMES[key(s)] for s in genres}
+    avoid = {GENRE_NAMES[key(s)] for s in avoid_genres}
+    title = title.strip()
+    if (not 1 <= limit <= 15 or (max_minutes is not None and max_minutes < 1)
+            or any(y is not None and not 1800 <= y <= 2200 for y in (min_year, max_year))
+            or (min_year and max_year and min_year > max_year) or wanted & avoid
+            or len(title) > 160 or (title and not key(title))
+            or len(kinolights_ids or []) > 12 or any(n <= 0 for n in kinolights_ids or [])):
+        return dict(status="invalid_filter", message="검색어, 장르 중복, 상영시간, 연도 범위, 결과 수 또는 작품 번호를 확인하세요.")
+
+    films, warnings, failed = [], [], []
+    other = [c for c in codes if c != "cou"]
+    if other:
+        try:
+            films.extend(justwatch(other, title, wanted, max_minutes, min_year, max_year))
+        except CATALOG_ERRORS:
+            failed.append("JustWatch")
+    if "cou" in codes:
+        try:
+            extra, notices = coupang(title, kinolights_ids)
+            films.extend(extra)
+            warnings.extend(notices)
+        except CATALOG_ERRORS:
+            failed.append("키노라이츠")
+    if failed:
+        warnings.append(", ".join(failed) + " 조회 실패. 해당 서비스에서 시청 불가하다는 뜻은 아닙니다.")
+    result = select(films, title, wanted, avoid, {key(s) for s in watched or []},
+                    max_minutes, min_year, max_year, limit)
+    status = "ok" if result else "no_match"
+    if failed:
+        sources_requested = 2 if other and "cou" in codes else 1
+        status = "unavailable" if len(failed) == sources_requested else "partial"
+    return dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
+                warnings=warnings, movies=result)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    p = argparse.ArgumentParser(description="한국 OTT 구독 영화 검색 및 추천")
+    p.add_argument("--subscriptions", nargs="+")
+    p.add_argument("--title", default="")
+    for arg in ("genres", "avoid-genres", "watched"):
+        p.add_argument("--" + arg, nargs="+")
+    for arg in ("max-minutes", "min-year", "max-year"):
+        p.add_argument("--" + arg, type=int)
+    p.add_argument("--limit", type=int, default=5)
+    p.add_argument("--kinolights-ids", type=int, nargs="+")
+    print(json.dumps(find_movies(**vars(p.parse_args())), ensure_ascii=False, indent=2))
