@@ -37,6 +37,17 @@ class Preferences(unittest.TestCase):
         run("clear", "--confirm")
         self.assertFalse(self.path.exists())
 
+    @patch("movies.justwatch")
+    def test_remakes(self, fetch):
+        fetch.return_value = [movie("달", "Moon", y, 90, [], "", 7, {"tvk": None}, "src")
+                              for y in (1984, 2021, None)]
+        prefs("update", subscriptions=["티빙"], watched=["Moon (1984)"], confirm=True)
+        self.assertEqual([m["year"] for m in find_movies(use_profile=True)["movies"]], [2021, None])
+        self.assertFalse(find_movies(["티빙"], watched=["달"])["movies"])
+        self.assertEqual(len(find_movies(["티빙"], watched=["달 1984"])["movies"]), 3)
+        prefs("update", liked=["달 (1984)", "달 1984"], disliked=["달 (2021)"], confirm=True)
+        self.assertEqual(len(prefs()["profile"]["liked"]), 2)
+
     def test_bad_data(self):
         prefs("update", subscriptions=["티빙"], confirm=True)
         self.assertEqual(prefs("update", genres=["오류"], confirm=True)["status"], "profile_error")
