@@ -5,10 +5,11 @@ from http.client import HTTPException
 import json
 import re
 from typing import Any
-from time import monotonic
 from unicodedata import normalize
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+
+from catalog_cache import cached
 
 KST = timezone(timedelta(hours=9))
 KINO = "https://kinolights.com"
@@ -90,7 +91,7 @@ ENDING_QUERY = QUERY.replace("sortBy: POPULAR", "sortBy: AVAILABLE_TO")
 
 
 def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None, ending=False):
-    where = {"objectTypes": ["MOVIE"], "packages": codes, "monetizationTypes": ["FLATRATE"]}
+    where = {"objectTypes": ["MOVIE"], "packages": sorted(codes), "monetizationTypes": ["FLATRATE"]}
     if title:
         where["searchQuery"] = title
     if genres:
@@ -104,6 +105,10 @@ def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None
     if day:
         variables["day"] = day
     body = json.dumps({"query": query, "variables": variables}).encode()
+    return cached(today().encode() + body, lambda: _offers(body, codes, day, ending))
+
+
+def _offers(body, codes, day, ending):
     result = json.loads(fetch("https://apis.justwatch.com/graphql", body))
     if result.get("errors"):
         raise ValueError("JustWatch query failed")
@@ -164,6 +169,14 @@ def movie_details(title: str, year: int | None = None) -> dict[str, Any]:
     if year:
         where["releaseYear"] = {"min": year, "max": year}
     body = json.dumps({"query": DETAILS_QUERY, "variables": {"where": where}}).encode()
+    try:
+        matches = cached(today().encode() + body, lambda: _details(body, title, year))
+    except CATALOG_ERRORS:
+        return dict(status="unavailable", movies=[], message="JustWatch 상세 정보를 확인할 수 없습니다.")
+    return dict(status="ok" if matches else "no_match", movies=matches, checked=today(), region="KR")
+
+
+def _details(body, title, year):
     matches = []
     try:
         result = json.loads(fetch("https://apis.justwatch.com/graphql", body))
@@ -193,9 +206,9 @@ def movie_details(title: str, year: int | None = None) -> dict[str, Any]:
                 imdb=(info.get("scoring") or {}).get("imdbScore"), ids=info.get("externalIds") or {},
                 directors=list(dict.fromkeys(directors)), cast=cast[:10],
                 source="https://www.justwatch.com" + path))
-    except CATALOG_ERRORS:
-        return dict(status="unavailable", movies=[], message="JustWatch 상세 정보를 확인할 수 없습니다.")
-    return dict(status="ok" if matches else "no_match", movies=matches, checked=today(), region="KR")
+    except CATALOG_ERRORS as exc:
+        raise ValueError("Invalid movie details") from exc
+    return matches
 
 
 # Public ranking and film pages contain records for both series and movies.
@@ -229,20 +242,16 @@ def coupang_offer(item):
     return None
 
 
-# Only public catalog records are cached in memory, never a user's subscriptions.
-_cache = {}
-
-
 def kino_page(path):
-    cached = _cache.get(path)
-    if cached and monotonic() - cached[0] < 600:
-        return cached[1]
-    rows = list(records(fetch(KINO + path)))
+    return cached((today() + KINO + path).encode(), lambda: _kino_rows(path))
+
+
+def _kino_rows(path):
+    fields = ("id", "titleKr", "contentTypes", "vodOfferItems", "genres", "titleOri",
+              "titleEn", "openYear", "showTime", "synopsis", "imdbScore")
+    rows = [{k: row.get(k) for k in fields} for row in records(fetch(KINO + path))]
     if not rows:
         raise ValueError("No readable catalog records")
-    if len(_cache) >= 80:
-        _cache.pop(next(iter(_cache)), None)
-    _cache[path] = monotonic(), rows
     return rows
 
 

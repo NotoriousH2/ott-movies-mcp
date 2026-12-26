@@ -13,6 +13,7 @@ def film(name="별", year=2020, minutes=100, service="tvk", rating=7):
     return catalog.movie(name, None, year, minutes, ["SF"], "", rating, {service: None}, "https://example.org")
 
 
+@patch.dict("os.environ", OTT_MOVIES_CACHE="0")
 class Movies(unittest.TestCase):
     @patch("catalog.fetch", side_effect=AssertionError("unexpected web request"))
     def test_ask_before_search(self, fetch):
@@ -78,7 +79,6 @@ class Movies(unittest.TestCase):
         item = {"__typename": "MovieOutput", "id": "314", "titleKr": "달", "contentTypes": ["영화"],
                 "vodOfferItems": [offer], "showTime": 90, "openYear": "2024"}
         def check():
-            catalog._cache.clear()
             payload = json.dumps([1, json.dumps(item)])
             fetch.return_value = "<script>self.__next_f.push(" + payload + ")</script>"
             return find_movies(["쿠팡 플레이"], title="달", kinolights_ids=[314])["movies"]
@@ -90,7 +90,6 @@ class Movies(unittest.TestCase):
         self.assertFalse(check())
         offer.update(monetizationType="streaming", expireDate="2001-01-01")
         self.assertFalse(check())
-        catalog._cache.clear()
 
 
 if __name__ == "__main__":

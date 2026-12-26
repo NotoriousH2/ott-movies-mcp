@@ -14,6 +14,7 @@ def reply(*items):
 
 
 @patch("catalog.fetch")
+@patch.dict("os.environ", OTT_MOVIES_CACHE="0")
 class Details(unittest.TestCase):
     def test_identity(self, fetch):
         content = dict(title="달", originalTitle="Moon", fullPath="/kr/movie/moon")
