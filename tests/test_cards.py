@@ -26,6 +26,29 @@ class CardTests(unittest.TestCase):
         self.addCleanup(home.stop)
         self.root = Path(tmp.name)
 
+    @patch("movies.justwatch")
+    def test_shared_recommendation_filters(self, lookup):
+        from movies import find_movies, check_availability_batch, movie_preferences
+        titles = ["달", "별", "집", "산", "꽃"]
+        lookup.return_value = [dict(sample(2020), title=t, minutes=120 if t == "산" else 90,
+                                    genres=["공포" if t == "집" else "SF"]) for t in titles]
+        movie_preferences("update", subscriptions=["티빙"], watched=["달 (2020)"], max_minutes=100,
+                          avoid_genres=["공포"], confirm=True)
+        opts = dict(use_profile=True, watched=["별"])
+        self.assertEqual([m["title"] for m in find_movies(**opts)["movies"]], ["꽃"])
+        direct = check_availability_batch(titles, use_profile=True)
+        self.assertTrue(all(r["movies"] for r in direct["results"]))
+        batch = check_availability_batch(titles, recommendation=True, subscriptions=["티빙"], **opts)
+        self.assertEqual([r["query"] for r in batch["results"] if r["movies"]], ["꽃"])
+        self.assertEqual(create_movie_page(titles, **opts)["titles"], ["꽃"])
+        self.assertEqual(create_movie_page(titles, **opts, min_year=2021)["status"], "no_match")
+
+    @patch("movies.justwatch", return_value=[sample(1984), sample(2021)])
+    def test_reasons_cannot_move_between_remakes(self, lookup):
+        out = create_movie_page(["달"], ["티빙"], watched=["달 (1984)"], reasons=["1984년 영화"])
+        self.assertEqual(out["status"], "ask_year")
+        self.assertFalse((self.root / "pages").exists())
+
     def test_cli_question(self):
         script = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts/movies.py"
         out = subprocess.check_output([sys.executable, "-S", str(script)])
