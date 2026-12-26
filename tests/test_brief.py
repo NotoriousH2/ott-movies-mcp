@@ -18,6 +18,19 @@ def film(year=2020):
 
 
 class Brief(unittest.TestCase):
+    @patch("movies.justwatch", return_value=[dict(film(), minutes=None)])
+    def test_unknown_runtime(self, lookup):
+        result = batch(["달"], ["티빙"], brief=True, compact=True)
+        self.assertIsNone(result["movies"][0][1])
+
+    @patch("movies.coupang", return_value=([], []))
+    @patch("brief.movie_details", side_effect=AssertionError("unexpected request"))
+    def test_coupang_only(self, details, lookup):
+        with patch.dict(os.environ, OTT_MOVIES_PRIVATE="1"):
+            result = batch(["달"], ["쿠팡플레이"], kinolights_ids=[345], brief=True)
+            self.assertEqual(result["no_match"], ["달"])
+            details.assert_not_called()
+
     @patch("movies.justwatch", return_value=Page([film(), film(1999)], True))
     def test_identity(self, lookup):
         result = batch(["Moon"], ["티빙"], brief=True)
@@ -45,6 +58,22 @@ class Brief(unittest.TestCase):
         self.assertTrue(out["warnings"])
         self.assertEqual(out["unavailable"], ["달"])
         details.assert_not_called()
+
+    def test_per_title_failures(self):
+        def lookup(codes, query, *args):
+            if query == "달":
+                raise TimeoutError
+            return []
+
+        def kino(query, *args):
+            if query == "별":
+                raise TimeoutError
+            return [], []
+
+        with patch("movies.justwatch", lookup), patch("movies.coupang", kino):
+            out = batch(["달", "별"], ["티빙", "쿠팡플레이"], brief=True)
+            self.assertIn("JustWatch", out["warnings"]["달"][0])
+            self.assertIn("키노라이츠", out["warnings"]["별"][0])
 
     @patch("movies.justwatch", return_value=[])
     @patch("brief.movie_details", return_value=dict(status="ok", movies=[dict(title="달", year=2020, source="url")]))

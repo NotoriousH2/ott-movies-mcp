@@ -336,7 +336,7 @@ python skills/ott-movies/scripts/movies.py --cache status
 - `recommendation=true`로 조회하면 마지막에 줄거리가 추가됩니다. `compact=true`도 지정하면 줄거리는 비어 있습니다.
 - `review`에는 확인할 작품이 있는 항목만 표시합니다. `aliases`에서 입력한 제목과 실제 제목을 대조합니다.
 - `next`에 제목과 페이지 번호가 있으면 해당 제목 하나로 이어서 조회합니다.
-- `no_match`와 조회 실패는 별도로 표시합니다. 단일 제목의 `identity_only`는 상세 정보에서 찾은 작품이며 구독 여부는 미확인입니다.
+- `no_match`와 조회 실패는 별도로 표시합니다. 단일 제목의 첫 페이지에 일치하는 구독 상품이 없으면 JustWatch에서 상세 정보를 추가로 조회합니다. 쿠팡플레이 단독 검색과 추천, 왓챠 검증에서 제외한 작품은 생략합니다. `identity_only`에 표시된 작품의 구독 여부는 미확인입니다.
 
 기본 응답에서 작품별 출처 주소와 전체 필드를 확인할 수 있습니다.
 `create_movie_page`에도 `brief=true`를 전달할 수 있습니다. 모든 작품을 경고 없이 저장하면 상태와 파일 경로만 반환합니다.
