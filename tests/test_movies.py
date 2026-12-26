@@ -44,6 +44,19 @@ class Movies(unittest.TestCase):
         self.assertFalse(find_movies(["티빙"], actor="봉준호")["movies"])
         self.assertEqual(find_movies(["티빙"], actor=" ")["status"], "invalid_filter")
 
+    def test_media(self):
+        good = dict(provider="YOUTUBE", externalId="abc_DEF-012", name="Official Trailer")
+        bad = dict(good, externalId="../unsafe!!")
+        poster = "/poster/123/s592/test.jpg"
+        info = dict(posterUrl=poster, clips=[bad, dict(good, name="Interview")], international=[good])
+        self.assertEqual(catalog.media(info), {
+            "poster_url": "https://images.justwatch.com" + poster,
+            "trailer_url": "https://www.youtube.com/watch?v=abc_DEF-012"})
+        self.assertEqual(catalog.media(dict(posterUrl="//external.com", clips=[bad])), {})
+        local = dict(good, name="2차 예고편", externalId="12345678901")
+        info["clips"].append(local)
+        self.assertTrue(catalog.media(info)["trailer_url"].endswith(local["externalId"]))
+
     @patch("movies.justwatch", return_value=[])
     def test_aliases_and_plan(self, lookup):
         result = find_movies(["Netflix", "넷플릭스 광고형", "티빙", "TVING", "Apple TV+", "프라임비디오"])

@@ -41,6 +41,9 @@ query Movies($where: TitleFilter!, $count: Int!, $skip: Int!) {
         english: content(country: US, language: en) { title }
         content(country: KR, language: ko) {
           title originalTitle originalReleaseYear runtime shortDescription
+          ageCertification posterUrl(profile: S592, format: JPG)
+          clips(first: 4, country: KR, language: ko) { name provider externalId }
+          international: clips(first: 4, country: KR, language: en) { name provider externalId }
           fullPath genres { shortName } scoring { imdbScore }
         }
         offers(country: KR, platform: WEB, filter: {bestOnly: true}) {
@@ -75,6 +78,22 @@ def watch_link(code, link):
     if link and link.startswith("https://") and (host == domain or host.endswith("." + domain)):
         return link
     return None
+
+
+def media(info):
+    result = {}
+    poster = info.get("posterUrl") or ""
+    if re.fullmatch(r"/poster/[0-9]+/s592/[\w.-]+\.jpg", poster):
+        result["poster_url"] = "https://images.justwatch.com" + poster
+    for clip in (info.get("clips") or []) + (info.get("international") or []):
+        if not clip or clip.get("provider") != "YOUTUBE":
+            continue
+        code = clip.get("externalId") or ""
+        name = clip.get("name") or ""
+        if re.fullmatch(r"[\w-]{11}", code, re.ASCII) and re.search(r"예고편|\btrailer\b", name, re.I):
+            result["trailer_url"] = "https://www.youtube.com/watch?v=" + code
+            break
+    return result
 
 
 def movie(title, original, year, minutes, genres, overview, rating, links, source):
@@ -151,6 +170,7 @@ def _offers(body, codes, day, ending):
         movies.append(movie(info["title"], info.get("originalTitle"), info.get("originalReleaseYear"),
                             info.get("runtime"), tags, info.get("shortDescription"),
                             (info.get("scoring") or {}).get("imdbScore"), links, "https://www.justwatch.com" + path))
+        movies[-1].update(media(info), certification_kr=info.get("ageCertification") or None)
         if "credits" in info:
             movies[-1]["credits"] = [dict(name=p["name"], role=p["role"])
                                       for p in info["credits"] or [] if p and p.get("name")]
@@ -170,6 +190,9 @@ query MovieDetails($where: TitleFilter!) {
       content(country: KR, language: ko) {
         title originalTitle originalReleaseYear originalReleaseDate runtime fullPath
         productionCountries ageCertification genres { shortName } scoring { imdbScore }
+        posterUrl(profile: S592, format: JPG)
+        clips(first: 4, country: KR, language: ko) { name provider externalId }
+        international: clips(first: 4, country: KR, language: en) { name provider externalId }
         externalIds { imdbId tmdbId }
         credits { name role characterName }
       }
@@ -224,7 +247,7 @@ def _details(body, title, year):
                 genres=[GENRES.get(g["shortName"], g["shortName"]) for g in info.get("genres") or []],
                 imdb=(info.get("scoring") or {}).get("imdbScore"), ids=info.get("externalIds") or {},
                 directors=list(dict.fromkeys(directors)), cast=cast[:10],
-                source="https://www.justwatch.com" + path))
+                source="https://www.justwatch.com" + path, **media(info)))
     except CATALOG_ERRORS as exc:
         raise ValueError("Invalid movie details") from exc
     return matches
@@ -262,12 +285,12 @@ def coupang_offer(item):
 
 
 def kino_page(path):
-    return cached((today() + KINO + path).encode(), lambda: _kino_rows(path))
+    return cached(("poster:" + today() + KINO + path).encode(), lambda: _kino_rows(path))
 
 
 def _kino_rows(path):
     fields = ("id", "titleKr", "contentTypes", "vodOfferItems", "genres", "titleOri",
-              "titleEn", "openYear", "showTime", "synopsis", "imdbScore")
+              "titleEn", "openYear", "showTime", "synopsis", "imdbScore", "posterImage")
     rows = [{k: row.get(k) for k in fields} for row in records(fetch(KINO + path))]
     if not rows:
         raise ValueError("No readable catalog records")
@@ -285,6 +308,9 @@ def kino_movie(number):
             film = movie(item["titleKr"], item.get("titleOri") or item.get("titleEn"),
                          item.get("openYear"), item.get("showTime"), tags, item.get("synopsis"),
                          item.get("imdbScore"), {"cou": offer.get("url")}, KINO + path)
+            poster = (item.get("posterImage") or {}).get("pathUrl") or ""
+            if poster.startswith("https://file.kinolights.com/original/content_poster/"):
+                film["poster_url"] = poster
             film["english_title"] = item.get("titleEn")
             film["offer_dates"] = {"쿠팡플레이": {"new": offer.get("openDate"), "ending": offer.get("expireDate")}}
             return film
