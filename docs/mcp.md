@@ -51,7 +51,7 @@ MCP 클라이언트에서 `find_movies`를 선택합니다.
 | `subscriptions` | 구독 서비스 이름 배열. 광고형은 `넷플릭스 광고형`으로 구분 |
 | `genres` | 입력한 장르 중 하나 이상 일치 |
 | `avoid_genres` | 입력한 장르 중 하나라도 일치하면 제외 |
-| `watched` | 한국어 제목이나 원제가 일치하면 제외 |
+| `watched` | `듄 (1984)`는 해당 연도만 제외. `듄`은 동명 작품을 모두 제외 |
 | `max_minutes` | 상영시간의 상한을 분 단위로 지정 |
 | `min_year`, `max_year` | 두 연도를 포함한 개봉연도 범위 |
 | `director`, `actor` | 크레딧의 감독과 배우 이름. 두 조건을 지정하면 모두 일치 |
@@ -166,6 +166,11 @@ python skills/ott-movies/scripts/movies.py --subscriptions 티빙 왓챠 --title
 | `update` | 지정한 항목만 교체. 빈 배열로 목록 초기화 |
 | `append` | 목록에 중복 없이 추가 |
 | `clear` | 전체 기록 삭제 |
+
+### 동명 작품의 평가
+
+기존 기록도 끝의 괄호 안 숫자 네 자리를 개봉연도로 해석합니다.
+같은 제목에 좋아요와 싫어요를 모두 저장하려면 각 작품의 연도를 적습니다.
 
 저장과 삭제에는 `confirm`이 필요합니다.
 기록은 실행 계정의 `~/.ott-movies/preferences.json`에 평문으로 저장됩니다.

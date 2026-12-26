@@ -37,6 +37,27 @@ class Preferences(unittest.TestCase):
         run("clear", "--confirm")
         self.assertFalse(self.path.exists())
 
+    @patch("movies.justwatch")
+    def test_remakes(self, fetch):
+        fetch.return_value = [movie("달", "Moon", y, 90, [], "", 7, {"tvk": None}, "src")
+                              for y in (1984, 2021, None)]
+        prefs("update", subscriptions=["티빙"], watched=["Moon (1984)"], confirm=True)
+        self.assertEqual([m["year"] for m in find_movies(use_profile=True)["movies"]], [2021, None])
+        self.assertFalse(find_movies(["티빙"], watched=["달"])["movies"])
+        self.assertEqual(len(find_movies(["티빙"], watched=["달 1984"])["movies"]), 3)
+        prefs("update", liked=["달 (1984)", "달 1984"], disliked=["달 (2021)"], confirm=True)
+        self.assertEqual(len(prefs()["profile"]["liked"]), 2)
+
+    def test_overlapping_ratings(self):
+        for a, b in [("듄", "듄 (1984)"), ("듄 (1984)", "듄")]:
+            self.assertEqual(prefs("update", liked=[a], disliked=[b], confirm=True)["status"],
+                             "profile_error")
+
+    def test_legacy_ratings(self):
+        self.path.write_text('{"liked":["Moon"],"disliked":["Moon (1984)"]}', encoding="utf8")
+        self.assertEqual(prefs()["status"], "ok")
+        self.assertEqual(prefs("update", watched=["달"], confirm=True)["status"], "saved")
+
     def test_bad_data(self):
         prefs("update", subscriptions=["티빙"], confirm=True)
         self.assertEqual(prefs("update", genres=["오류"], confirm=True)["status"], "profile_error")
