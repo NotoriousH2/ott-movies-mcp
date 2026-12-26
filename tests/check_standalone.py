@@ -25,6 +25,8 @@ def check(root):
     assert run("--profile", "update", "--subscriptions", "넷플릭스", "티빙", "--confirm")["status"] == "saved"
     batch = run("--use-profile", "--titles", "기생충", "올드보이")
     assert len(batch["results"]) == 2 and all(r["movies"] for r in batch["results"])
+    page = run("--use-profile", "--cards", "--titles", "기생충", "--years", "2019")
+    assert page["status"] == "ok" and Path(page["path"]).is_file()
     assert run("--use-profile", "--page", "2")["movies"]
     cast = run("--use-profile", "--director", "봉준호", "--actor", "송강호", "--compact")
     assert any(f["title"] == "기생충" and "overview" not in f for f in cast["movies"])
