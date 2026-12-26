@@ -28,6 +28,30 @@ class Details(unittest.TestCase):
         self.assertEqual(movies[0]["directors"], [])
         self.assertEqual(movie_details("Moon", 2002)["status"], "no_match")
 
+    def test_original_title_candidate_is_not_an_exact_match(self, fetch):
+        newer = dict(title="달", originalTitle="Moon", originalReleaseYear=2020, fullPath="/kr/movie/new")
+        older = dict(newer, title="월", originalReleaseYear=1984, fullPath="/kr/movie/old")
+        fetch.side_effect = [reply(), reply(newer), reply(older, dict(older, originalTitle="Other"))]
+        result = movie_details("달", 1984)
+        self.assertEqual(result["status"], "no_match")
+        self.assertEqual(result["movies"], [])
+        self.assertEqual(result["candidate_basis"], "original_title")
+        self.assertEqual([m["title"] for m in result["candidates"]], ["월"])
+        self.assertEqual(fetch.call_count, 3)
+
+    def test_year_difference_and_ambiguous_names(self, fetch):
+        recent = dict(title="달", originalTitle="Moon", originalReleaseYear=2004, fullPath="/kr/movie/m")
+        fetch.side_effect = [reply(), reply(recent, dict(recent, originalTitle="Luna", originalReleaseYear=1984))]
+        result = movie_details("달", 2005)
+        self.assertEqual(result["candidate_basis"], "release_year")
+        self.assertEqual([m["year"] for m in result["candidates"]], [2004])
+        self.assertEqual(result["movies"], [])
+        self.assertEqual(fetch.call_count, 2)
+
+    def test_failed_recovery(self, fetch):
+        fetch.side_effect = [reply(), TimeoutError]
+        self.assertEqual(movie_details("달", 2005)["status"], "unavailable")
+
     def test_people(self, fetch):
         fetch.return_value = reply(dict(title="달", fullPath="/kr/movie/moon", ageCertification="12",
                                         credits=[dict(role="DIRECTOR", name="A"),

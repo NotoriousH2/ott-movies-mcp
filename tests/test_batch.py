@@ -34,6 +34,12 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(out["streaming"], {"티빙": "source"})
         self.assertEqual(out["match"], "exact")
 
+    @patch("movies.find_movies")
+    def test_continue_one_title(self, lookup):
+        lookup.return_value = dict(status="no_match", movies=[], next_page=2, warnings=[])
+        row = batch(["달"], ["티빙"])["results"][0]
+        self.assertEqual(row["next_lookup"], {"title": "달", "page": 2})
+
     def test_partial(self):
         def lookup(codes, title, *args):
             if title == "별":

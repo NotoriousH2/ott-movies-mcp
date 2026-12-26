@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any, Literal
 
-from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, movie_details, today
+from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, exact_details, justwatch, key, movie_details, today
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
 from catalog_cache import movie_cache, private_mode, private_notice
 
@@ -61,7 +61,7 @@ def credited(film, people):
     if "credits" in film:
         credits = film.pop("credits")
     else:
-        details = movie_details(film["title"], film["year"])
+        details = exact_details(film["title"], film["year"])
         if details["status"] == "unavailable":
             raise ValueError("Missing credits")
         matches = details.get("movies", [])
@@ -377,6 +377,8 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                                director=director, actor=actor, shown=shown, exclude_more=exclude_more)
         if "movies" in response:
             response.pop("next_offset", None)
+            if response.get("next_page"):
+                response["next_lookup"] = dict(title=title, page=response["next_page"])
             response["movies"] = [m for m in response["movies"]
                                   if m["match"] == "exact"]
             if not response["movies"] and response["status"] == "ok":
