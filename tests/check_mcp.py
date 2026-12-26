@@ -47,6 +47,7 @@ async def main(home):
         assert followup in result.messages[0].content.text
         for instructions in (init.instructions, result.messages[0].content.text):
             assert "카드 번호" in instructions and "한 편" in instructions and "필수 조건" in instructions
+            assert "review.needs_overview" in instructions and "review.needs_year" in instructions
 
         async def call(name, **kwargs):
             result = await session.call_tool(name, kwargs)
@@ -98,6 +99,9 @@ async def main(home):
         services = ["넷플릭스", "왓챠", "티빙"]
         candidates = await call("check_availability_batch", subscriptions=services,
                                 titles=["인셉션", "멀홀랜드 드라이브", "퍼펙트 블루", "이터널 선샤인"])
+        reviewed = await call("check_availability_batch", subscriptions=services,
+                              titles=["인셉션"], recommendation=True, compact=True)
+        assert reviewed["review"]["needs_overview"] == [m["shown_key"] for m in reviewed["results"][0]["movies"]]
         picks = [m for row in candidates["results"] for m in row["movies"]
                  if m.get("overview") and m["year"] and m["streaming"]][:3]
         assert picks

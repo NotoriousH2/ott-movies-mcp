@@ -29,7 +29,7 @@ cd ott-movies-mcp
 ### 기존 설치본 확인하기
 
 설치한 스킬 폴더에서 `python -B -S scripts/movies.py --version`을 실행합니다.
-이 옵션이 없는 이전 버전은 `--help`에서 `--shown`과 `--prefer-genres`, `--exclude-more` 지원 여부를 확인합니다.
+이전 버전이면 `--help`에서 `--shown`, `--prefer-genres`, `--exclude-more`를 찾습니다.
 구독 질문만으로는 새 기능을 사용할 수 있는지 알 수 없습니다.
 
 1. 배포 파일을 기준으로 비교합니다. `__pycache__`와 가상환경, 사용자 데이터는 비교에서 제외합니다.

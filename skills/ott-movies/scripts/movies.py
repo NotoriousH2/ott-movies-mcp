@@ -13,7 +13,7 @@ from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, exact_details, ju
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
 from catalog_cache import movie_cache, private_mode, private_notice
 
-VERSION = "0.7.0-dev"
+VERSION = "0.7.0"
 QUESTION = (
     "어떤 OTT를 구독하고 계세요? 넷플릭스, 왓챠, 티빙, 웨이브, 쿠팡플레이, "
     "애플TV, 아마존 프라임 비디오 중 여러 개를 골라도 됩니다. "
@@ -355,6 +355,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
     """영화 1~12편을 입력 순서대로 확인합니다. compact=true는 줄거리를 생략합니다.
     다음 페이지는 해당 작품의 next_lookup으로 titles와 page만 바꿔 다시 조회합니다.
     추천 후보는 recommendation=true로 확인합니다. use_profile도 켜면 저장한 추천 조건을 적용합니다.
+    review는 현재 응답에서 줄거리가 빠졌거나 작품의 연도를 대조할 필요가 있는 후보를 표시합니다.
     """
     if not titles or len(titles) > 12 or any(not key(t) or len(t) > 160 for t in titles):
         return dict(status="invalid_filter", message="영화 제목을 1개 이상 12개 이하로 입력하세요.")
@@ -401,7 +402,17 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
         status = "partial"
     elif states == {"no_match"}:
         status = "no_match"
-    return dict(status=status, results=[dict(query=t, **results[key(t)]) for t in titles])
+    output = dict(status=status, results=[dict(query=t, **results[key(t)]) for t in titles])
+    if recommendation:
+        candidates = [film for row in results.values() for film in row.get("movies", [])]
+        output["review"] = dict(
+            needs_overview=list(dict.fromkeys(f["shown_key"] for f in candidates
+                                              if not (f.get("overview") or "").strip())),
+            needs_year=list(dict.fromkeys(f["shown_key"] for row in results.values()
+                                          for f in row.get("movies", [])
+                                          if not f.get("year") or len(row["movies"]) > 1)),
+        )
+    return output
 
 
 def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,

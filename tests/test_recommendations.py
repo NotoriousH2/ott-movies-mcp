@@ -42,6 +42,27 @@ CASES = [
 
 
 class RecommendationCases(unittest.TestCase):
+    @patch("movies.justwatch")
+    def test_review_evidence(self, lookup):
+        lookup.return_value = [
+            dict(CATALOG[0], overview="단서를 찾는다."),
+            dict(CATALOG[1], overview=" "),
+            dict(CATALOG[4], year=None, overview="대회에 재도전한다."),
+        ]
+        args = dict(titles=["기억의 방", "달빛", "기억의 방"], subscriptions=["티빙"])
+        result = check_availability_batch(**args, recommendation=True)
+        self.assertEqual(result["review"]["needs_overview"], ["기억의 방 (2020)"])
+        self.assertCountEqual(result["review"]["needs_year"], ["기억의 방 (2000)", "기억의 방 (2020)", "달빛 (?)"])
+        compact = check_availability_batch(**args, recommendation=True, compact=True)
+        self.assertCountEqual(compact["review"]["needs_overview"], result["review"]["needs_year"])
+        self.assertNotIn("review", check_availability_batch(**args))
+
+    @patch("movies.justwatch", side_effect=TimeoutError)
+    def test_failed_recommendation_keeps_status(self, lookup):
+        result = check_availability_batch(["기억의 방"], ["티빙"], recommendation=True)
+        self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["review"], {"needs_overview": [], "needs_year": []})
+
     @patch("movies.justwatch", return_value=CATALOG)
     def test_other_three_are_session_only(self, lookup):
         with TemporaryDirectory() as home, patch.dict(os.environ, OTT_MOVIES_PRIVATE="0", OTT_MOVIES_HOME=home):

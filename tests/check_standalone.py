@@ -27,7 +27,8 @@ def check(root):
     assert len(batch["results"]) == 2 and all(r["movies"] for r in batch["results"])
     page = run("--use-profile", "--cards", "--titles", "기생충", "--years", "2019")
     assert page["status"] == "ok" and Path(page["path"]).is_file()
-    rows = run("--use-profile", "--titles", "인셉션", "멀홀랜드 드라이브", "퍼펙트 블루")
+    rows = run("--use-profile", "--recommendation", "--titles", "인셉션", "멀홀랜드 드라이브", "퍼펙트 블루")
+    assert "needs_overview" in rows["review"] and "needs_year" in rows["review"]
     picks = [m for row in rows["results"] for m in row["movies"] if m["year"] and m["overview"]]
     assert picks
     titles = [m["title"] for m in picks]
