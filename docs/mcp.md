@@ -84,6 +84,7 @@ MCP 클라이언트에서 `find_movies`를 선택합니다.
 | `title`, `original_title`, `year` | 한국어 제목, 원제, 개봉연도 |
 | `genres`, `overview`, `imdb` | 장르, 줄거리 일부, IMDb 평점 |
 | `streaming` | 서비스별 시청 링크. 직접 링크를 확인할 수 없으면 출처 링크 |
+| `poster_url`, `trailer_url` | 출처에 등록된 포스터와 예고편. 간결한 응답에서는 생략 |
 | `sources` | 구독 여부를 확인한 작품 페이지 목록 |
 
 ## 4. 쿠팡플레이 작품 번호로 검색하기
@@ -226,6 +227,7 @@ python skills/ott-movies/scripts/movies.py --details 기생충 --year 2019
 | --- | --- |
 | `directors`, `cast` | 감독과 주요 출연진 최대 10명의 이름 및 배역 |
 | `certification_kr` | 한국 관람 등급. 자료가 없으면 null |
+| `poster_url`, `trailer_url` | 확인한 포스터와 YouTube 예고편 주소. 없으면 해당 필드 생략 |
 | `original_release`, `countries` | 최초 개봉일과 제작 국가 코드 |
 | `source`, `ids` | JustWatch 출처와 외부 영화 식별자 |
 
