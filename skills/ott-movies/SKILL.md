@@ -31,9 +31,27 @@ MCP 연결 테스트에서는 `find_movies`를 빈 인자 `{}`로 호출합니�
 
 - 서비스 이름만 답해도 검색을 시작합니다.
 - 구독 중인 서비스가 없으면 전체 비교를 원하는지 확인합니다.
-- 사용자가 변경한 구독 목록은 현재 대화에만 반영합니다.
+- 별도로 저장해 달라는 요청이 없으면 현재 대화에만 반영합니다.
 - 계정 정보, 비밀번호, 결제 내역은 요청하지 않습니다.
 - 한국 기준임을 안내합니다. 해외에서는 해당 국가의 자료로 별도 확인합니다.
+
+## 개인 취향과 시청 기록
+
+사용자가 기억해 달라고 요청하면 실행 계정에 평문으로 저장된다는 점을 안내합니다.
+저장과 삭제는 사용자가 동의한 경우에만 `confirm=true`로 실행합니다.
+
+- `movie_preferences`의 `update`는 지정한 항목만 교체하고 `append`는 목록에 추가합니다.
+- `read`는 기록을 조회하고 `clear`는 전체 기록을 삭제합니다.
+- 구독, 선호 장르, 제외 장르, 최대 상영시간과 `watched`, `liked`, `disliked`를 지원합니다.
+
+저장한 취향으로 추천을 요청하면 구독 질문 전에 기록을 확인하고 `use_profile=true`를 사용합니다.
+좋아한 작품은 후보 선정에 참고합니다. 이미 평가하거나 시청한 영화는 추천에서 제외합니다.
+
+```sh
+python scripts/movies.py --profile update --subscriptions 티빙 --genres SF --confirm
+python scripts/movies.py --profile append --watched 컨택트 --confirm
+python scripts/movies.py --use-profile
+```
 
 ## 2. 검색 조건 설정하기
 

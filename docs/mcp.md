@@ -140,3 +140,38 @@ python skills/ott-movies/scripts/movies.py --subscriptions 티빙 왓챠 --title
 ```
 
 중복 제목은 한 번 조회합니다. 쿠팡플레이는 `kinolights_ids`로 작품 번호를 함께 지정할 수 있습니다.
+
+## 8. 개인 취향 저장하기
+
+사용자가 저장에 동의하면 `movie_preferences`로 구독 서비스와 취향을 기록합니다.
+
+```json
+{"action":"update","subscriptions":["티빙"],"genres":["SF"],"watched":["컨택트"],"confirm":true}
+```
+
+| 작업 | 동작 |
+| --- | --- |
+| `read` | 로컬 기록 조회 |
+| `update` | 지정한 항목만 교체. 빈 배열로 목록 초기화 |
+| `append` | 목록에 중복 없이 추가 |
+| `clear` | 전체 기록 삭제 |
+
+저장과 삭제에는 `confirm`이 필요합니다.
+기록은 실행 계정의 `~/.ott-movies/preferences.json`에 평문으로 저장됩니다.
+공용 장비에서는 사용자마다 `OTT_MOVIES_HOME`을 별도 폴더로 지정하세요.
+
+### 저장한 조건으로 추천받기
+
+`find_movies`에 `use_profile`을 true로 지정하면 이번에 생략한 구독, 장르, 제외 장르와 상영시간을 적용합니다.
+이미 본 영화와 좋아하거나 싫어한 영화는 추천 대상에서 제외합니다.
+제목 검색과 일괄 조회에는 저장된 구독 목록만 적용합니다.
+
+```sh
+python skills/ott-movies/scripts/movies.py --profile update --subscriptions 티빙 --genres SF --confirm
+python skills/ott-movies/scripts/movies.py --profile append --watched 컨택트 --confirm
+python skills/ott-movies/scripts/movies.py --use-profile
+python skills/ott-movies/scripts/movies.py --profile read
+```
+
+검색은 기록을 변경하지 않습니다.
+삭제 요청에만 `--profile clear --confirm`을 사용합니다.
