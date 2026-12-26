@@ -14,7 +14,7 @@ from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, exact_details, ju
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
 from catalog_cache import movie_cache, private_mode, private_notice
 from watcha import ambiguous_links, corroborate
-from brief import summarize
+from brief import discovery, summarize
 
 VERSION = "0.8.0"
 QUESTION = (
@@ -205,7 +205,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 director: str = "", actor: str = "", compact: bool = False,
                 offset: int = 0, shown: list[str] | None = None,
                 prefer_genres: list[str] | None = None, exclude_more: list[str] | None = None,
-                exact_only: bool = False, clues: list[str] | None = None) -> dict[str, Any]:
+                exact_only: bool = False, clues: list[str] | None = None,
+                brief: bool = False) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     분위기 요청은 에이전트가 해석하고 후보를 check_availability_batch로 확인합니다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
@@ -400,9 +401,11 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     if status == "partial" and unstable:
         next_offset = None
         warnings.append("일부 조회에 실패해 순서가 바뀔 수 있습니다. 같은 페이지를 처음부터 다시 확인하세요.")
-    return dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
-                page=page, next_offset=next_offset, next_page=page + 1 if more and page < 50 and not kinolights_ids else None,
-                warnings=warnings, movies=result, **period, **({"watcha": issues} if issues else {}))
+    output = dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
+                  page=page, next_offset=next_offset,
+                  next_page=page + 1 if more and page < 50 and not kinolights_ids else None,
+                  warnings=warnings, movies=result, **period, **({"watcha": issues} if issues else {}))
+    return discovery(output) if brief else output
 
 
 def check_availability_batch(titles: list[str], subscriptions: list[str] | None = None,
@@ -596,7 +599,7 @@ if __name__ == "__main__":
     for arg in ("max-minutes", "min-year", "max-year"):
         p.add_argument("--" + arg, type=int)
     p.add_argument("--compact", action="store_true")
-    p.add_argument("--brief", action="store_true", help="일괄 조회 또는 카드 결과에서 반복 정보 생략")
+    p.add_argument("--brief", action="store_true", help="검색 또는 카드 결과에서 반복 정보 생략")
     p.add_argument("--director", default="")
     p.add_argument("--actor", default="")
     p.add_argument("--exclude-more", nargs="+")
@@ -631,8 +634,8 @@ if __name__ == "__main__":
         p.error("추천 화면 옵션에는 --cards가 필요합니다.")
     titles = args.pop("titles")
     brief = args.pop("brief")
-    if brief and not titles:
-        p.error("--brief에는 --titles가 필요합니다.")
+    if brief and (args["profile"] or args["details"] is not None):
+        p.error("--brief는 영화 검색과 카드에만 사용할 수 있습니다.")
     if args["exact_only"] and not args["title"].strip():
         p.error("--exact-only에는 --title이 필요합니다.")
     details, year = args.pop("details"), args.pop("year")
@@ -674,6 +677,6 @@ if __name__ == "__main__":
                                           page=args["page"], brief=brief, clues=args["clues"],
                                           **{k: args[k] for k in filters})
     else:
-        output = find_movies(**args)
+        output = find_movies(**args, brief=brief)
     print(json.dumps(output, ensure_ascii=False, indent=None if args["compact"] or brief else 2,
                      separators=(",", ":") if brief else None))

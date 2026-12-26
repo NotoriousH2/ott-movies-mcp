@@ -167,8 +167,14 @@ python scripts/movies.py --subscriptions 티빙 --prefer-genres 코미디 --excl
 사용자가 찾는 개봉연도와 다르면 같은 제목으로 다음 페이지를 확인합니다.
 카드가 모두 저장되면 `brief=true`에서 상태와 경로만 반환합니다. 번호는 입력 순서대로 부여합니다.
 
-후보가 많으면 `find_movies`나 `check_availability_batch`에 `compact=true`를 전달합니다.
-명령행에서는 `--compact`를 사용합니다. 줄거리와 대체 제목이 필요하면 이 옵션을 생략합니다.
+`find_movies`의 `brief=true`는 조회일을 `checked`에 표시합니다. `facts`는 영화 순서대로 장르와 제목 일치 여부, 날짜, 인물 등 확인한 항목을 담습니다.
+`next_offset`이 있으면 같은 페이지에서 이어서 조회합니다. 없으면 `next_page`로 이동하고 `offset`을 0으로 되돌립니다.
+원제나 평점, 출처 주소가 필요하면 `brief`와 `compact`를 끕니다.
+
+상영시간과 장르만으로 후보를 많이 줄일 수 있을 때는 `compact=true`(`--compact`)로 줄거리를 생략할 수 있습니다.
+선택한 제목은 같은 조건으로 일괄 조회하고 원래 후보와 연도를 대조합니다. 분위기와 소재가 중요하거나 후보가 적으면 처음부터 줄거리를 함께 확인합니다.
+긴 줄거리에서 관련 표현을 찾을 때는 `clues`에 40자 이내의 표현 1~5개를 입력합니다. 예를 들어 `--clues 꿈 현실 경계`를 사용합니다.
+`compact`와 함께 사용할 수 없습니다. 일괄 조회에서는 `recommendation=true`가 필요합니다.
 
 ## 3. 스크립트로 검색하기
 
