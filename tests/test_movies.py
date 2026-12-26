@@ -57,6 +57,22 @@ class Movies(unittest.TestCase):
         info["clips"].append(local)
         self.assertTrue(catalog.media(info)["trailer_url"].endswith(local["externalId"]))
 
+    @patch("movies.justwatch")
+    def test_consume_remaining_candidates(self, fetch):
+        rows = [film(f"별{i}") for i in range(60)]
+        fetch.return_value = catalog.Page([*rows, *rows, film("본 영화")], False)
+        titles, offset = [], 0
+        for _ in range(20):
+            result = find_movies(["티빙"], watched=["본 영화"], limit=3, offset=offset)
+            self.assertIsNone(result["next_page"])
+            titles.extend(m["title"] for m in result["movies"])
+            offset = result["next_offset"]
+        self.assertIsNone(offset)
+        self.assertEqual(titles, [m["title"] for m in rows])
+        self.assertEqual(find_movies(["티빙"], offset=-1)["status"], "invalid_filter")
+        fetch.return_value = catalog.Page(rows, True)
+        self.assertEqual(find_movies(["티빙"], limit=3, offset=57)["next_page"], 2)
+
     @patch("movies.justwatch", return_value=[])
     def test_aliases_and_plan(self, lookup):
         result = find_movies(["Netflix", "넷플릭스 광고형", "티빙", "TVING", "Apple TV+", "프라임비디오"])

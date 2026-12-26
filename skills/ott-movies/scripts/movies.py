@@ -159,7 +159,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 limit: int = 5, kinolights_ids: list[int] | None = None,
                 use_profile: bool = False, window: Literal["new", "ending"] | None = None,
                 days: int = 7, page: int = 1,
-                director: str = "", actor: str = "", compact: bool = False) -> dict[str, Any]:
+                director: str = "", actor: str = "", compact: bool = False,
+                offset: int = 0) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     분위기 요청은 에이전트가 해석하고 후보를 check_availability_batch로 확인합니다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
@@ -171,7 +172,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     use_profile은 저장된 구독과 추천 조건을 적용합니다. 제목 검색에는 구독만 사용합니다.
     compact=true는 줄거리와 대체 제목 등을 생략합니다. 후보를 많이 비교할 때 사용합니다.
     director와 actor는 감독과 배우 이름입니다. 크레딧의 영문 이름을 권장합니다. 둘 다 지정하면 교집합입니다.
-    page는 60편 단위 후보 페이지입니다. next_page가 있으면 같은 조건으로 다음 후보를 요청할 수 있습니다.
+    같은 조건이면 next_offset을 offset에 넣고 같은 page에서 계속합니다.
+    next_offset이 없으면 next_page로 이동하며 offset은 0으로 되돌립니다.
     window는 신규 등록(new) 또는 종료 예정(ending)입니다. days는 오늘을 포함한 1~14일입니다.
     """
     if use_profile:
@@ -205,6 +207,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         return dict(status="invalid_filter", message="감독과 배우 이름을 확인하세요.")
     people = {role: PERSON_NAMES.get(key(n), n.strip()) for role, n in
               (("DIRECTOR", director), ("ACTOR", actor)) if n}
+    if offset < 0:
+        return dict(status="invalid_filter", message="offset은 0 이상이어야 합니다.")
     if not 1 <= page <= 50 or (page > 1 and kinolights_ids):
         return dict(status="invalid_filter", message="후보 페이지는 1~50입니다. 작품 번호를 직접 지정하면 첫 페이지만 지원합니다.")
     if (not 1 <= limit <= 15 or (max_minutes is not None and max_minutes < 1)
@@ -295,8 +299,10 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         period = dict(window=window, start=start.isoformat(), end=end.isoformat())
         warnings.append("날짜가 확인된 구독 상품만 표시합니다. 제공처의 전체 목록과 다를 수 있습니다.")
         films = dated_movies(films, window, start, end)
-    result = select(films, title, wanted, avoid, {film_key(s) for s in watched or []},
-                    max_minutes, min_year, max_year, limit, window)
+    ranked = select(films, title, wanted, avoid, {film_key(s) for s in watched or []},
+                    max_minutes, min_year, max_year, None, window)
+    result = ranked[offset:offset + limit]
+    next_offset = offset + limit if offset + limit < len(ranked) else None
     if compact:
         fields = {"title", "year", "minutes", "genres", "imdb", "streaming", "sources",
                   "dates", "matched_people", "match", "certification_kr"}
@@ -306,7 +312,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         sources_requested = 2 if other and "cou" in codes else 1
         status = "unavailable" if len(failed) == sources_requested else "partial"
     return dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
-                page=page, next_page=page + 1 if more and page < 50 and not kinolights_ids else None,
+                page=page, next_offset=next_offset, next_page=page + 1 if more and page < 50 and not kinolights_ids else None,
                 warnings=warnings, movies=result, **period)
 
 
@@ -342,6 +348,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                                max_minutes=max_minutes, min_year=min_year, max_year=max_year,
                                director=director, actor=actor)
         if "movies" in response:
+            response.pop("next_offset", None)
             response["movies"] = [m for m in response["movies"]
                                   if m["match"] == "exact"]
             if not response["movies"] and response["status"] == "ok":
@@ -452,6 +459,7 @@ if __name__ == "__main__":
     p.add_argument("--compact", action="store_true")
     p.add_argument("--director", default="")
     p.add_argument("--actor", default="")
+    p.add_argument("--offset", type=int, default=0)
     p.add_argument("--page", type=int, default=1)
     p.add_argument("--limit", type=int, default=5)
     p.add_argument("--kinolights-ids", type=int, nargs="+")
@@ -488,6 +496,8 @@ if __name__ == "__main__":
     action = args.pop("profile")
     if action and (args["director"] or args["actor"]):
         p.error("인물 조건은 영화 검색에서만 사용하세요.")
+    if (titles or action) and args["offset"]:
+        p.error("--offset은 영화 검색에서만 사용하세요.")
     if (titles or action) and args["page"] != 1:
         p.error("--page는 영화 검색에서만 사용하세요.")
     if (titles or action) and (args["window"] or args["days"] != 7):
