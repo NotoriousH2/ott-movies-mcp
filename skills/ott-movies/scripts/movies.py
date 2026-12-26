@@ -402,10 +402,13 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
             return original
         ambiguous = [dict(title=row["query"], status="ambiguous", years=[m["year"] for m in row["movies"]])
                      for row in original["results"] if len(row["movies"]) > 1]
-        if ambiguous:
-            state = "partial" if original["status"] == "partial" else "ask_year"
+        if ambiguous or original["status"] in ("partial", "unavailable"):
+            state = original["status"] if original["status"] in ("partial", "unavailable") else "ask_year"
             notes = [w for r in original["results"] for w in r["warnings"]]
-            return dict(status=state, skipped=ambiguous, warnings=list(dict.fromkeys(notes)))
+            notes.append("작품을 구분할 수 없어 카드 생성을 보류했습니다. 개봉연도를 확인해 주세요.")
+            missing = [dict(title=r["query"], status=r["status"]) for r in original["results"]
+                       if r["status"] in ("partial", "unavailable") and len(r["movies"]) <= 1]
+            return dict(status=state, skipped=ambiguous + missing, warnings=list(dict.fromkeys(notes)))
     batch = check_availability_batch(titles, subscriptions, kinolights_ids, use_profile,
                                      recommendation=True, genres=genres, avoid_genres=avoid_genres, watched=watched,
                                      max_minutes=max_minutes, min_year=min_year, max_year=max_year,

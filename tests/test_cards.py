@@ -60,6 +60,14 @@ class CardTests(unittest.TestCase):
         self.assertEqual(create_movie_page(["달"], ["티빙"])["status"], "unavailable")
         self.assertFalse((self.root / "pages").exists())
 
+    @patch("movies.justwatch", side_effect=[TimeoutError, [sample(2021)]])
+    def test_unverified_year_never_attaches_reason(self, fetch):
+        out = create_movie_page(["달"], ["티빙"], reasons=["1984년 영화"])
+        self.assertEqual(out["status"], "unavailable")
+        self.assertTrue(out["warnings"])
+        self.assertNotIn("path", out)
+        fetch.assert_called_once()
+
     def test_cli_question(self):
         script = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts/movies.py"
         out = subprocess.check_output([sys.executable, "-S", str(script)])
