@@ -33,7 +33,7 @@ https://github.com/NotoriousH2/ott-movies-mcp/blob/main/docs/setup.md
 Follow step 1 to install the ott-movies skill and register its local stdio MCP server.
 Compare both installations with the source. Report differences and ask before replacement.
 Preserve backups, other servers and settings.
-Report the skill path and server registration status and stop.
+Report the source version, skill path and server registration status and stop.
 ```
 
 ### 2. Restart
@@ -43,6 +43,7 @@ Restart your app or terminal session, then open a new conversation.
 ### 3. Test
 
 Use the test that matches your installation. The subscription question is in Korean.
+Check that the returned version matches the source version. If it is missing or different, check the paths and restart.
 
 #### A. Skill test
 
