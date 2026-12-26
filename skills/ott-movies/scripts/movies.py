@@ -16,7 +16,7 @@ from catalog_cache import movie_cache, private_mode, private_notice
 from watcha import ambiguous_links, corroborate
 from brief import discovery, summarize
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 QUESTION = (
     "어떤 OTT를 구독하고 계세요? 넷플릭스, 왓챠, 티빙, 웨이브, 쿠팡플레이, "
     "애플TV, 아마존 프라임 비디오 중 여러 개를 골라도 됩니다. "

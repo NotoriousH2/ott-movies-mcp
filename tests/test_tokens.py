@@ -1,6 +1,21 @@
 import unittest
 
 from benchmarks.tokens import summarize
+from benchmarks.compare import BUCKETS, SUITES, VERSIONS, compare
+
+
+class ComparisonTests(unittest.TestCase):
+    def test_matched_groups(self):
+        rows = [dict(suite=suite, mode=mode, version=v, run=i, questions=size,
+                     model="fixed", snapshot=suite, total=n, initial=n,
+                     **dict.fromkeys(BUCKETS[1:], 0))
+                for suite, size in SUITES.items() for mode in ("skill", "mcp")
+                for v, n in zip(VERSIONS, (100, 30, 20)) for i in range(1, 6)]
+        self.assertTrue(all(r["token_goal"] for r in compare(rows)))
+        for bad in (rows[:-1], rows + rows[:1], rows[:-1] + [dict(rows[-1], total=10)],
+                    rows[:-1] + [dict(rows[-1], snapshot="other")]):
+            with self.assertRaises(ValueError):
+                compare(bad)
 
 
 class TokenTests(unittest.TestCase):
