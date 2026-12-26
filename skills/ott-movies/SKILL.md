@@ -71,6 +71,16 @@ MCP 도구 `find_movies`의 `subscriptions`에 서비스 이름을 배열로 전
 `movie_options`에서 지원 장르를 확인합니다.
 취향에 맞춰 후보를 선별할 때는 `limit`을 10에서 15 사이로 지정합니다.
 
+## 감독과 배우로 찾기
+
+`find_movies`의 `director`와 `actor`를 함께 지정하면 두 조건을 모두 확인합니다.
+대표 인물은 한글 이름을 지원합니다. 결과가 부족하면 크레딧에 나온 영문 이름을 사용합니다.
+쿠팡플레이는 조회한 작품의 감독과 주요 출연진을 대조합니다.
+
+```sh
+python scripts/movies.py --subscriptions 티빙 왓챠 --director 봉준호 --actor 송강호
+```
+
 ## 후보 더 보기
 
 조건에 맞는 작품이 부족하면 `next_page` 값을 `page`에 넣어 같은 조건으로 다시 검색합니다.

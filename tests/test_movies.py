@@ -34,6 +34,16 @@ class Movies(unittest.TestCase):
             self.assertEqual(find_movies(["티빙"], page=page)["status"], "invalid_filter")
         fetch.assert_called_once()
 
+    @patch("movies.justwatch")
+    def test_people(self, lookup):
+        lookup.return_value = [dict(film(), credits=[dict(role="ACTOR", name="Song Kang-ho"),
+                                                     dict(role="DIRECTOR", name="Bong Joon Ho")])]
+        out = find_movies(["티빙"], director="봉준호", actor="송강호")
+        self.assertEqual(lookup.call_args.args[1], "Bong Joon-ho")
+        self.assertEqual(out["movies"][0]["matched_people"]["actor"], "Song Kang-ho")
+        self.assertFalse(find_movies(["티빙"], actor="봉준호")["movies"])
+        self.assertEqual(find_movies(["티빙"], actor=" ")["status"], "invalid_filter")
+
     @patch("movies.justwatch", return_value=[])
     def test_aliases_and_plan(self, lookup):
         result = find_movies(["Netflix", "넷플릭스 광고형", "티빙", "TVING", "Apple TV+", "프라임비디오"])
