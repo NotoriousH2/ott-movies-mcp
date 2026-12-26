@@ -14,18 +14,30 @@ async def main():
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
         tools = await session.list_tools()
-        assert {t.name for t in tools.tools} == {"movie_options", "find_movies"}
+        names = {t.name for t in tools.tools}
+        assert {"movie_options", "find_movies", "check_availability_batch"} <= names
         assert (await session.get_prompt("movie_night")).messages
 
-        async def find(**kwargs):
-            result = await session.call_tool("find_movies", kwargs)
+        async def call(name, **kwargs):
+            result = await session.call_tool(name, kwargs)
             assert not result.isError, result.content
             return result.structuredContent
+
+        async def find(**kwargs):
+            return await call("find_movies", **kwargs)
+
+        assert (await call("check_availability_batch", titles=["기생충"]))["status"] == "ask_subscriptions"
 
         assert (await find())["status"] == "ask_subscriptions"
         assert (await find(subscriptions=["티빙"], max_minutes=0))["status"] == "invalid_filter"
         print("MCP initialization, tool schemas, prompt, subscription question and validation OK")
         if "--live" not in sys.argv:
+            return
+        batch = await call("check_availability_batch", titles=["기생충", "올드보이", "기생충"],
+                           subscriptions=["티빙", "왓챠", "넷플릭스"])
+        assert batch["results"][0]["movies"] and batch["results"][0] == batch["results"][2]
+        print("Batch", [(r["query"], r["status"]) for r in batch["results"]])
+        if "--features" in sys.argv:
             return
         for service in ["넷플릭스", "왓챠", "티빙", "웨이브", "쿠팡플레이", "애플TV", "아마존 프라임 비디오"]:
             result = await find(subscriptions=[service], max_minutes=180, limit=3)

@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, today
@@ -116,15 +117,60 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 warnings=warnings, movies=result)
 
 
+def check_availability_batch(titles: list[str], subscriptions: list[str] | None = None,
+                             kinolights_ids: list[int] | None = None) -> dict[str, Any]:
+    """영화 제목 1~12개를 입력 순서대로 확인합니다. 결과마다 상태와 동명 작품의 연도를 확인하세요."""
+    if not titles or len(titles) > 12 or any(not key(t) or len(t) > 160 for t in titles):
+        return dict(status="invalid_filter", message="영화 제목을 1개 이상 12개 이하로 입력하세요.")
+    if not subscriptions or any(key(s) not in ALIASES for s in subscriptions):
+        return find_movies(subscriptions)
+
+    def check(title):
+        response = find_movies(subscriptions=subscriptions, title=title, limit=15,
+                               kinolights_ids=kinolights_ids)
+        if "movies" in response:
+            response["movies"] = [m for m in response["movies"]
+                                  if key(title) in (key(m["title"]), key(m["original_title"] or ""))]
+            if not response["movies"] and response["status"] == "ok":
+                response["status"] = "no_match"
+        return response
+
+    unique = {key(t): t.strip() for t in titles}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = dict(zip(unique, pool.map(check, unique.values())))
+    states = {r["status"] for r in results.values()}
+    if "invalid_filter" in states:
+        return next(r for r in results.values() if r["status"] == "invalid_filter")
+    status = "ok"
+    if states == {"unavailable"}:
+        status = "unavailable"
+    elif states & {"unavailable", "partial"}:
+        status = "partial"
+    elif states == {"no_match"}:
+        status = "no_match"
+    return dict(status=status, results=[dict(query=t, **results[key(t)]) for t in titles])
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="한국 OTT 구독 영화 검색 및 추천")
     p.add_argument("--subscriptions", nargs="+")
-    p.add_argument("--title", default="")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--title", default="")
+    mode.add_argument("--titles", nargs="+")
     for arg in ("genres", "avoid-genres", "watched"):
         p.add_argument("--" + arg, nargs="+")
     for arg in ("max-minutes", "min-year", "max-year"):
         p.add_argument("--" + arg, type=int)
     p.add_argument("--limit", type=int, default=5)
     p.add_argument("--kinolights-ids", type=int, nargs="+")
-    print(json.dumps(find_movies(**vars(p.parse_args())), ensure_ascii=False, indent=2))
+    args = vars(p.parse_args())
+    titles = args.pop("titles")
+    if titles:
+        if any(args[k] is not None for k in ("genres", "avoid_genres", "watched", "max_minutes",
+                                             "min_year", "max_year")) or args["limit"] != 5:
+            p.error("--titles에는 --subscriptions와 --kinolights-ids만 함께 사용하세요.")
+        output = check_availability_batch(titles, args["subscriptions"], args["kinolights_ids"])
+    else:
+        output = find_movies(**args)
+    print(json.dumps(output, ensure_ascii=False, indent=2))

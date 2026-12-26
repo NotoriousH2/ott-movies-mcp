@@ -62,6 +62,18 @@ python scripts/movies.py --subscriptions 넷플릭스 티빙 --genres 코미디 
 python scripts/movies.py --subscriptions 왓챠 웨이브 --title "기생충"
 ```
 
+## 여러 작품의 구독 여부 확인하기
+
+비슷한 영화나 특정 주제의 후보를 선정했다면 제목을 최대 12개씩 확인합니다.
+MCP에서는 `check_availability_batch`에 `titles`와 `subscriptions`를 전달합니다.
+
+```sh
+python scripts/movies.py --subscriptions 티빙 왓챠 --titles "기생충" "올드보이"
+```
+
+각 결과에서 제목과 개봉연도를 확인하고 구독에 포함된 작품만 추천합니다.
+동명 작품은 연도로 구분하고 조회에 실패한 제목은 별도로 안내합니다.
+
 ## 4. 조회 범위 확인하기
 
 쿠팡플레이는 키노라이츠 인기 순위에서 일부 작품을 조회합니다.
