@@ -18,6 +18,16 @@ def film(year=2020):
 
 
 class Brief(unittest.TestCase):
+    @patch("movies.justwatch", return_value=[film()])
+    def test_comma_services(self, lookup):
+        out = batch(["달"], ["넷플, 티빙", "넷플릭스 광고형，티빙"], brief=True)
+        self.assertEqual(out["movies"][0][0], "달 (2020)")
+        self.assertCountEqual(lookup.call_args.args[0], ["nfa", "tvk"])
+        lookup.reset_mock()
+        for invalid in ["넷플,", "넷플,기타", "넷플，,티빙"]:
+            self.assertEqual(batch(["달"], [invalid])["status"], "ask_subscriptions")
+        lookup.assert_not_called()
+
     @patch.dict(os.environ, OTT_MOVIES_CACHE="0")
     @patch("movies.justwatch", return_value=Page([], True))
     @patch("catalog.fetch")
