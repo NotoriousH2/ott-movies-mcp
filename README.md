@@ -29,6 +29,7 @@ https://github.com/NotoriousH2/ott-movies-mcp/tree/main/skills/ott-movies
 이 폴더의 ott-movies 스킬만 현재 에이전트에 설치해 줘.
 MCP 서버를 설치하거나 MCP 설정을 변경하지 마.
 기존 설치본이 있으면 원본과 비교해 줘. 다르면 경로와 차이를 알려 주고 교체 전에 물어봐 줘.
+교체에 동의하면 기존 폴더를 스킬 검색 경로 밖에 백업해 줘. 사용자 데이터는 보존해 줘.
 폴더 전체를 설치하고 경로와 버전을 알려 준 뒤 멈춰 줘.
 ```
 
