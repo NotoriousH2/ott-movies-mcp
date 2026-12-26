@@ -47,13 +47,18 @@ def normalize(field, values):
     return list(result.values())
 
 
-def validate(data):
+def validate(data, *, check_overlap=False):
     if not isinstance(data, dict):
         raise ValueError
     profile = {field: normalize(field, values) for field, values in data.items()}
     for a, b in [("genres", "avoid_genres"), ("liked", "disliked")]:
         identity = film_key if a == "liked" else key
-        if set(map(identity, profile.get(a, []))) & set(map(identity, profile.get(b, []))):
+        left = set(map(identity, profile.get(a, [])))
+        right = set(map(identity, profile.get(b, [])))
+        if check_overlap and a == "liked" and any((name, None) in other for group, other in
+                                ((left, right), (right, left)) for name, _ in group):
+            raise ValueError
+        if left & right:
             raise ValueError
     return profile
 
@@ -83,7 +88,7 @@ def movie_preferences(action: Literal["read", "update", "append", "clear"] = "re
                 return dict(status="ok", profile=data)
             if action == "append":
                 fields = {k: data.get(k, []) + v if isinstance(v, list) else v for k, v in fields.items()}
-            profile = validate({**data, **fields})
+            profile = validate({**data, **fields}, check_overlap=bool({"liked", "disliked"} & fields.keys()))
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             with NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False) as f:
                 tmp = Path(f.name)

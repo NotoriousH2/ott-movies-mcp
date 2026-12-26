@@ -167,6 +167,9 @@ python skills/ott-movies/scripts/movies.py --subscriptions 티빙 왓챠 --title
 | `append` | 목록에 중복 없이 추가 |
 | `clear` | 전체 기록 삭제 |
 
+기존 기록도 끝의 괄호 안 숫자 네 자리를 개봉연도로 해석합니다.
+같은 제목에 좋아요와 싫어요를 모두 저장하려면 각 작품의 연도를 적습니다.
+
 저장과 삭제에는 `confirm`이 필요합니다.
 기록은 실행 계정의 `~/.ott-movies/preferences.json`에 평문으로 저장됩니다.
 공용 장비에서는 사용자마다 `OTT_MOVIES_HOME`을 별도 폴더로 지정하세요.

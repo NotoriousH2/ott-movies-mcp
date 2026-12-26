@@ -48,6 +48,16 @@ class Preferences(unittest.TestCase):
         prefs("update", liked=["달 (1984)", "달 1984"], disliked=["달 (2021)"], confirm=True)
         self.assertEqual(len(prefs()["profile"]["liked"]), 2)
 
+    def test_overlapping_ratings(self):
+        for a, b in [("듄", "듄 (1984)"), ("듄 (1984)", "듄")]:
+            self.assertEqual(prefs("update", liked=[a], disliked=[b], confirm=True)["status"],
+                             "profile_error")
+
+    def test_legacy_ratings(self):
+        self.path.write_text('{"liked":["Moon"],"disliked":["Moon (1984)"]}', encoding="utf8")
+        self.assertEqual(prefs()["status"], "ok")
+        self.assertEqual(prefs("update", watched=["달"], confirm=True)["status"], "saved")
+
     def test_bad_data(self):
         prefs("update", subscriptions=["티빙"], confirm=True)
         self.assertEqual(prefs("update", genres=["오류"], confirm=True)["status"], "profile_error")
