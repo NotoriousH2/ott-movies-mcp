@@ -44,7 +44,7 @@ CASES = [
 class RecommendationCases(unittest.TestCase):
     @patch("movies.justwatch", return_value=CATALOG)
     def test_other_three_are_session_only(self, lookup):
-        with TemporaryDirectory() as home, patch.dict(os.environ, OTT_MOVIES_HOME=home):
+        with TemporaryDirectory() as home, patch.dict(os.environ, OTT_MOVIES_PRIVATE="0", OTT_MOVIES_HOME=home):
             first = find_movies(["티빙"], limit=3)["movies"]
             shown = [m["shown_key"] for m in first]
             later = find_movies(["티빙"], shown=shown, limit=3)["movies"]
@@ -79,7 +79,7 @@ class RecommendationCases(unittest.TestCase):
     @patch("movies.justwatch", return_value=CATALOG)
     def test_feedback_extends_profile(self, lookup):
         from movies import movie_preferences
-        with TemporaryDirectory() as home, patch.dict(os.environ, OTT_MOVIES_HOME=home):
+        with TemporaryDirectory() as home, patch.dict(os.environ, OTT_MOVIES_PRIVATE="0", OTT_MOVIES_HOME=home):
             movie_preferences("update", subscriptions=["티빙"], avoid_genres=["공포"], confirm=True)
             opts = dict(use_profile=True, exclude_more=["드라마"])
             out = find_movies(**opts, prefer_genres=["코미디"])
@@ -92,7 +92,7 @@ class RecommendationCases(unittest.TestCase):
     def test_constraints_and_order(self, lookup, network):
         for request, filters, expected in CASES:
             with self.subTest(request=request), TemporaryDirectory() as home, patch.dict(
-                    os.environ, OTT_MOVIES_HOME=home):
+                    os.environ, OTT_MOVIES_PRIVATE="0", OTT_MOVIES_HOME=home):
                 args = dict(subscriptions=["티빙"], **filters)
                 found = find_movies(**args)
                 actual = [(m["title"], m["year"]) for m in found["movies"]]

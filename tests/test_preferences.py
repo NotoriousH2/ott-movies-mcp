@@ -18,7 +18,7 @@ class Preferences(unittest.TestCase):
     def setUp(self):
         home = TemporaryDirectory()
         self.addCleanup(home.cleanup)
-        env = patch.dict(os.environ, OTT_MOVIES_HOME=home.name)
+        env = patch.dict(os.environ, OTT_MOVIES_PRIVATE="0", OTT_MOVIES_HOME=home.name)
         env.start()
         self.addCleanup(env.stop)
         self.path = Path(home.name) / "preferences.json"

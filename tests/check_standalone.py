@@ -13,7 +13,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "skills/ott-movies"
 def check(root):
     skill = root / "ott-movies"
     shutil.copytree(SOURCE, skill, ignore=shutil.ignore_patterns("__pycache__"))
-    env = dict(os.environ, OTT_MOVIES_HOME=str(root / "data"), OTT_MOVIES_CACHE="1")
+    env = dict(os.environ, OTT_MOVIES_PRIVATE="0", OTT_MOVIES_HOME=str(root / "data"), OTT_MOVIES_CACHE="1")
 
     def run(*args):
         command = [sys.executable, "-S", "scripts/movies.py", *args]

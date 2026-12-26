@@ -19,7 +19,7 @@ class CacheTests(unittest.TestCase):
     def setUp(self):
         home = TemporaryDirectory()
         self.addCleanup(home.cleanup)
-        env = patch.dict(os.environ, OTT_MOVIES_HOME=home.name, OTT_MOVIES_CACHE="1")
+        env = patch.dict(os.environ, OTT_MOVIES_PRIVATE="0", OTT_MOVIES_HOME=home.name, OTT_MOVIES_CACHE="1")
         env.start()
         self.addCleanup(env.stop)
         self.loader = Mock(return_value=[{"title": "달"}])
