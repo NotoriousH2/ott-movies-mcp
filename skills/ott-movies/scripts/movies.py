@@ -12,6 +12,7 @@ from typing import Any, Literal
 from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, exact_details, justwatch, key, movie_details, today
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
 from catalog_cache import movie_cache, private_mode, private_notice
+from watcha import corroborate
 
 VERSION = "0.7.0"
 QUESTION = (
@@ -171,10 +172,12 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 days: int = 7, page: int = 1,
                 director: str = "", actor: str = "", compact: bool = False,
                 offset: int = 0, shown: list[str] | None = None,
-                prefer_genres: list[str] | None = None, exclude_more: list[str] | None = None) -> dict[str, Any]:
+                prefer_genres: list[str] | None = None, exclude_more: list[str] | None = None,
+                exact_only: bool = False) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     분위기 요청은 에이전트가 해석하고 후보를 check_availability_batch로 확인합니다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
+    exact_only는 제목이 정확히 일치한 작품만 조회합니다.
     subscriptions는 서비스 이름 배열. genres는 하나 이상 일치, avoid_genres와 watched는 제외.
     watched는 제목 또는 제목 (개봉연도) 형식입니다. 연도 생략 시 동명 작품을 모두 제외합니다.
     연도와 분은 경계 포함, limit 1~15. 쿠팡플레이는 공개 순위에서 페이지당 최대 12건을 확인합니다.
@@ -323,9 +326,17 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     excluded.update(shown_key(s) for s in shown or [])
     ranked = select(films, title, wanted, avoid, excluded,
                     max_minutes, min_year, max_year, window, preferred)
+    if title and exact_only:
+        ranked = [film for film in ranked if film["match"] == "exact"]
     result = ranked[offset:offset + limit]
     for film in result:
         film["shown_key"] = f"{film['title']} ({film['year'] or '?'})"
+    result, issues = corroborate(result)
+    if issues:
+        for issue in issues:
+            reason = "서비스 중단 표시" if issue["status"] == "conflict" else "상태 확인 실패"
+            warnings.append(f"왓챠 {reason} · {issue['shown_key']}")
+        incomplete |= any(issue["status"] == "unknown" for issue in issues)
     next_offset = offset + limit if offset + limit < len(ranked) else None
     if compact:
         fields = {"title", "year", "minutes", "genres", "imdb", "streaming", "sources",
@@ -340,7 +351,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         warnings.append("일부 조회에 실패해 순서가 바뀔 수 있습니다. 같은 페이지를 처음부터 다시 확인하세요.")
     return dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
                 page=page, next_offset=next_offset, next_page=page + 1 if more and page < 50 and not kinolights_ids else None,
-                warnings=warnings, movies=result, **period)
+                warnings=warnings, movies=result, **period, **({"watcha": issues} if issues else {}))
 
 
 def check_availability_batch(titles: list[str], subscriptions: list[str] | None = None,
@@ -375,6 +386,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
 
     def check(title):
         response = find_movies(subscriptions=subscriptions, title=title, limit=15, page=page,
+                               exact_only=True,
                                kinolights_ids=kinolights_ids, compact=compact,
                                genres=genres, avoid_genres=avoid_genres, watched=watched,
                                max_minutes=max_minutes, min_year=min_year, max_year=max_year,
@@ -500,6 +512,7 @@ if __name__ == "__main__":
     p.add_argument("--subscriptions", nargs="+")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--title", default="")
+    p.add_argument("--exact-only", action="store_true")
     mode.add_argument("--titles", nargs="+")
     mode.add_argument("--details", metavar="TITLE")
     mode.add_argument("--cache", choices=["status", "clear"])
@@ -554,6 +567,8 @@ if __name__ == "__main__":
     if card_args:
         p.error("추천 화면 옵션에는 --cards가 필요합니다.")
     titles = args.pop("titles")
+    if args["exact_only"] and not args["title"].strip():
+        p.error("--exact-only에는 --title이 필요합니다.")
     details, year = args.pop("details"), args.pop("year")
     if details is not None:
         if any(v != p.get_default(k) for k, v in args.items()):
