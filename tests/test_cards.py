@@ -90,7 +90,7 @@ class CardTests(unittest.TestCase):
         page = create_movie_page(["달", "달"], ["티빙"], years=[2001, 2020])
         html = Path(page["path"]).read_text("utf8")
         self.assertEqual(html.count('class="toggle"'), 2)
-        self.assertIn('aria-label="2번 달 선택"', html)
+        self.assertIn('aria-label="2번 달 2020 선택"', html)
         self.assertNotIn("localStorage", html)
         self.assertNotIn("fetch(", html)
 

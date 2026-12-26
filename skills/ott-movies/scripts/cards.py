@@ -41,7 +41,8 @@ def card(film, index, reason):
     rating = film.get("imdb")
     score = f'<span class="score">&#9733; <b>{float(rating):.1f}</b> IMDb</span>' if rating else ""
     details = [str(film["year"]) if film["year"] else "", " / ".join(film["genres"][:4]),
-               f'{film["minutes"]}분' if film["minutes"] else ""]
+               f'{film["minutes"]}분' if film["minutes"] else "상영시간 미확인"]
+    label_year = escape(details[0] or "연도 미확인")
     meta = " ・ ".join(escape(s) for s in details if s)
     age = str(film.get("certification_kr") or "")
     age = f'<small>{escape(age)}</small>' if age else ""
@@ -66,11 +67,11 @@ def card(film, index, reason):
     return f"""
     <article data-services="{'|'.join(services)}">
       <div class="art">{visual}<strong>{index:02d}</strong>{score}{preview}
-        <button hidden class="toggle" aria-pressed="false" aria-label="{index}번 {title} 비교">＋ 비교</button>
+        <button hidden class="toggle" aria-pressed="false" aria-label="{index}번 {title} {label_year} 비교">＋ 비교</button>
       </div>
       <div class="body"><h2>{title}{age}</h2><div class="meta">{meta}</div>
         <p>{text}</p><div class="links">{''.join(links)}</div>
-        <button hidden class="choose" aria-label="{index}번 {title} 선택">이 영화로 결정</button>
+        <button hidden class="choose" aria-label="{index}번 {title} {label_year} 선택">이 영화로 결정</button>
         <div class="source">{' &nbsp; '.join(sources)}</div>
       </div>
     </article>"""

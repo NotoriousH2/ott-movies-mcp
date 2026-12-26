@@ -57,6 +57,9 @@ output{color:#ff826e}
 @media(max-width:650px){article{width:100%}.intro{margin:23px 0 18px}.art{height:320px}
 header{padding:14px 0}.brand{font-size:20px}time{font-size:11px;letter-spacing:0}button{padding:8px 12px}}
 [hidden]{display:none!important}
+.brand,time{white-space:nowrap}
+@media(max-width:370px){header{gap:4px}.brand{font-size:17px;gap:3px}time{font-size:10px}}
+@media(min-width:961px){.art{height:clamp(265px,24vw,305px)}.intro{margin:23px 0 19px}}
 .tools{display:flex;gap:10px;align-items:center;margin:-6px 0 20px;flex-wrap:wrap}
 #hint{color:#c6c2ce;font-size:14px;margin-right:auto}
 h1:focus{outline:none}
