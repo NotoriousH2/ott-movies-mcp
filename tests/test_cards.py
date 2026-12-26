@@ -85,6 +85,15 @@ class CardTests(unittest.TestCase):
         self.assertIn("<strong>02</strong>", html)
         self.assertNotIn("<strong>03</strong>", html)
 
+    @patch("movies.justwatch", return_value=[sample(2001), sample(2020)])
+    def test_comparison_controls(self, lookup):
+        page = create_movie_page(["달", "달"], ["티빙"], years=[2001, 2020])
+        html = Path(page["path"]).read_text("utf8")
+        self.assertEqual(html.count('class="toggle"'), 2)
+        self.assertIn('aria-label="2번 달 2020 선택"', html)
+        self.assertNotIn("localStorage", html)
+        self.assertNotIn("fetch(", html)
+
     def test_cli_question(self):
         script = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts/movies.py"
         out = subprocess.check_output([sys.executable, "-S", str(script)])

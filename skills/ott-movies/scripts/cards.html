@@ -56,22 +56,121 @@ output{color:#ff826e}
 @media(max-width:960px){article{width:calc((100% - 22px)/2)}}
 @media(max-width:650px){article{width:100%}.intro{margin:23px 0 18px}.art{height:320px}
 header{padding:14px 0}.brand{font-size:20px}time{font-size:11px;letter-spacing:0}button{padding:8px 12px}}
+[hidden]{display:none!important}
+.brand,time{white-space:nowrap}
+@media(max-width:370px){header{gap:4px}.brand{font-size:17px;gap:3px}time{font-size:10px}}
+@media(min-width:961px){.art{height:clamp(265px,24vw,305px)}.intro{margin:23px 0 19px}}
+.tools{display:flex;gap:10px;align-items:center;margin:-6px 0 20px;flex-wrap:wrap}
+#hint{color:#c6c2ce;font-size:14px;margin-right:auto}
+h1:focus{outline:none}
+button:disabled{cursor:default;opacity:.54}
+.toggle{position:absolute;right:14px;top:14px;border:1px solid #ffffff65;background:#0d0d16e8;color:white;font-weight:bold;font-size:13px;padding:8px 13px}
+.toggle[aria-pressed=true],.choose,#compare:enabled{background:#ff674e;color:#200f0c;font-weight:bold}
+article:has(.toggle[aria-pressed=true]){border-color:#ff674e}
+.choose{margin-top:14px;padding:12px;border-radius:10px}
+.choose:hover,#compare:enabled:hover,.toggle[aria-pressed=true]:hover{background:#ff927f}
+body[data-mode=compare] main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:880px;margin:auto}
+body[data-mode=compare] article{width:100%}
+body[data-mode=compare] .body{display:grid;grid-template-rows:auto auto 1fr auto auto auto}
+body[data-mode=picked] article{width:min(100%,740px)}
+@media(min-width:700px){
+body[data-mode=picked] article{display:grid;grid-template-columns:40% 60%}
+body[data-mode=picked] .art{height:100%;min-height:365px}
+body[data-mode=picked] .body{justify-content:center;padding:30px}
+body[data-mode=picked] .links{margin-top:10px}
+}
+@media(max-width:650px){
+.tools{gap:6px;margin-bottom:15px}#hint{font-size:13px}
+body[data-mode=browse] .tools:has(#compare:enabled){position:sticky;top:0;z-index:2;background:#100f17;padding:9px 0}
+body[data-mode=compare] main{gap:8px}
+body[data-mode=compare] .art{height:clamp(180px,65vw,285px)}
+body[data-mode=compare] .poster{max-width:92%;height:auto;max-height:85%}
+body[data-mode=compare] .body{padding:12px 9px}
+body[data-mode=compare] h2{font-size:18px;flex-wrap:wrap;gap:5px}
+body[data-mode=compare] .meta{font-size:12px}
+body[data-mode=compare] p{font-size:13px;line-height:1.6}
+body[data-mode=compare] strong{top:6px;left:6px;padding:5px;font-size:12px}
+body[data-mode=compare] .score{bottom:7px;left:5px;padding:6px;font-size:0}
+body[data-mode=compare] .score b{font-size:12px}
+body[data-mode=compare] .trailer{bottom:6px;right:5px;font-size:11px;padding:7px}
+body[data-mode=compare] .watch{font-size:12px;padding:6px;overflow-wrap:anywhere}
+body[data-mode=compare] .choose{font-size:13px;padding:10px 4px}
+}
 </style>
 </head>
 <body>
 @@CONTENT@@
 <script>
-const buttons = document.querySelectorAll("button")
-const cards = document.querySelectorAll("article")
-buttons.forEach((button,index) => button.addEventListener("click", () => {
-  buttons.forEach(item => item.setAttribute("aria-pressed", String(button === item)))
-  let visible = 0
+const buttons = [...document.querySelectorAll("nav button")]
+const cards = [...document.querySelectorAll("article")]
+const toolbar = document.querySelector(".tools")
+const hint = document.querySelector("#hint")
+const compare = document.querySelector("#compare")
+const reset = document.querySelector("#reset")
+const heading = document.querySelector("h1")
+const initial = heading.textContent
+const selected = new Set()
+let filter = 0
+let mode = "browse"
+let winner = null
+const visibleOnService = card => !filter || card.dataset.services.split("|").includes(buttons[filter].textContent)
+function render() {
+  document.body.dataset.mode = mode
+  const browse = mode === "browse"
+  const choosing = mode === "compare"
+  const available = cards.filter(visibleOnService)
+  buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === filter)))
+  document.querySelector("nav").hidden = !browse
+  heading.textContent = browse ? initial : choosing ? "두 편 비교하기" : "오늘 볼 영화"
+  toolbar.hidden = browse && available.length < 2
   for (const card of cards) {
-    card.hidden = index !== 0 && !card.dataset.services.split("|").includes(button.textContent)
-    if (!card.hidden) visible++
+    card.hidden = browse ? !visibleOnService(card) : choosing ? !selected.has(card) : winner !== card
+    const toggle = card.querySelector(".toggle")
+    toggle.hidden = !browse || available.length < 2
+    toggle.setAttribute("aria-pressed", String(selected.has(card)))
+    toggle.textContent = selected.has(card) ? "✓ 선택됨" : "＋ 비교"
+    toggle.disabled = selected.size === 2 && !selected.has(card)
+    card.querySelector(".choose").hidden = !choosing
   }
-  document.querySelector("output").textContent = visible + "편"
+  compare.hidden = !browse
+  compare.disabled = selected.size !== 2
+  reset.hidden = browse && !selected.size
+  reset.textContent = browse ? "선택 해제" : choosing ? "목록으로" : "비교로 돌아가기"
+  hint.textContent = browse
+    ? (selected.size === 2 ? "두 편을 골랐어요." : selected.size ? "한 편 더 골라 주세요." : "비교할 영화 두 편을 골라 보세요.")
+    : choosing ? "상영시간과 추천 이유를 비교해 보세요." : "아래에서 시청할 서비스를 선택하세요."
+  document.querySelector("output").textContent = cards.filter(card => !card.hidden).length + "편"
+}
+function changeView(next) {
+  mode = next
+  render()
+  heading.focus()
+  window.scrollTo(0,0)
+}
+buttons.forEach((button, index) => button.addEventListener("click", () => {
+  if (index !== filter) selected.clear()
+  filter = index
+  render()
 }))
+for (const card of cards) {
+  card.querySelector(".toggle").addEventListener("click", () => {
+    if (selected.has(card)) selected.delete(card)
+    else if (selected.size < 2) selected.add(card)
+    render()
+  })
+  card.querySelector(".choose").addEventListener("click", () => {
+    winner = card
+    changeView("picked")
+  })
+}
+compare.addEventListener("click", () => {
+  if (selected.size === 2) changeView("compare")
+})
+reset.addEventListener("click", () => {
+  if (mode === "browse") selected.clear()
+  changeView(mode === "picked" ? "compare" : "browse")
+})
+render()
 for (const image of document.images) {
   const hide = () => image.remove()
   image.addEventListener("error", hide)
