@@ -65,9 +65,12 @@ def card(film, index, reason):
     text = escape(reason or "구독 중인 " + ", ".join(services) + "에서 볼 수 있어요.")
     return f"""
     <article data-services="{'|'.join(services)}">
-      <div class="art">{visual}<strong>{index:02d}</strong>{score}{preview}</div>
+      <div class="art">{visual}<strong>{index:02d}</strong>{score}{preview}
+        <button hidden class="toggle" aria-pressed="false" aria-label="{index}번 {title} 비교">＋ 비교</button>
+      </div>
       <div class="body"><h2>{title}{age}</h2><div class="meta">{meta}</div>
         <p>{text}</p><div class="links">{''.join(links)}</div>
+        <button hidden class="choose" aria-label="{index}번 {title} 선택">이 영화로 결정</button>
         <div class="source">{' &nbsp; '.join(sources)}</div>
       </div>
     </article>"""
@@ -85,8 +88,12 @@ def save_page(entries, heading, checked, warnings):
     d="M6 5h36a3 3 0 0 1 3 3v6a5 5 0 0 0 0 10v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a5 5 0 0 0 0-10V8a3 3 0 0 1 3-3M17 12v14l12-7z"/>
     <path d="M35 6v27" stroke="#170f14" stroke-width="2" stroke-dasharray="2 3"/></g></svg>
     OTT Movies</div><time>{escape(checked.replace('-', '.'))} &nbsp; / &nbsp; KR</time></header>
-    <div class="intro"><h1>{escape(heading)}</h1>
+    <div class="intro"><h1 tabindex="-1">{escape(heading)}</h1>
     <nav aria-label="구독 서비스"><button type="button" aria-pressed="true">전체</button>{filters}</nav></div>
+    <div hidden class="tools">
+      <span id="hint" role="status"></span>
+      <button id="reset">목록으로</button><button id="compare" disabled>두 편 비교</button>
+    </div>
     <main>{cards}</main>
     <footer><output aria-live="polite">{len(entries)}편</output> · 한국 구독 기준
     <div>요금제와 제공 기간에 따라 시청 가능 여부가 달라질 수 있습니다.</div>{notes}</footer>""")
