@@ -74,7 +74,26 @@ explains its choices. This run turned up Inception, Mulholland Drive and Perfect
 The agent supplies the movie titles and card heading. In a local session, it includes
 a link to the cards by default. Ask for text only to skip the file.
 
-<img width="100%" alt="Filtering the shortlist by service" src="docs/assets/demo.gif">
+## Refine the shortlist
+
+```text
+Skip horror and give me two different movies under two hours.
+```
+
+In this run the agent found Eternal Sunshine of the Spotless Mind (108 minutes)
+and Stay (99 minutes) on Watcha. The first three picks were excluded for this conversation.
+
+```text
+Pick just one of those two. I want the warmer story tonight.
+```
+
+The agent chose Eternal Sunshine for its focus on a couple's shared memories.
+You can also choose in the browser. Each new list opens as a separate local file.
+Select **비교** on two cards, then **두 편 비교** to compare them.
+**이 영화로 결정** shows just the chosen film. The page keeps this choice in memory
+until you reload it. The choice stays in the browser.
+
+<img width="100%" alt="Two rounds of recommendations, comparison and a final pick" src="docs/assets/demo.gif">
 
 Open the returned HTML file in a browser. Select a service to filter the list.
 See the [desktop](docs/assets/desktop.png) and [mobile](docs/assets/mobile.png) captures.
@@ -91,7 +110,9 @@ python scripts/movies.py --subscriptions Netflix --window ending --days 7
 python scripts/movies.py --subscriptions Netflix Watcha --cards --titles "La La Land" "Whiplash"
 ```
 
-- Use the returned `next_page` as `--page` to scan more candidates.
+- Use `next_offset` with `--offset` on the same page before moving to `next_page` with `--page`.
+- Pass previous `shown_key` values to `--shown` for fresh picks. Reset the offset when the list changes.
+- Use `--prefer-genres` to rank genres first and `--exclude-more` to extend existing exclusions.
 - Check the year for remakes. A `similar` match is a spelling suggestion.
 - For cards, pass one year and one reason per title with `--years` and `--reasons`.
 - The interface and catalog metadata are primarily in Korean. English titles and credited names work where available.
