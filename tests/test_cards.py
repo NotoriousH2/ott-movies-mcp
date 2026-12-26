@@ -21,7 +21,7 @@ class CardTests(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        home = patch.dict(os.environ, OTT_MOVIES_HOME=tmp.name)
+        home = patch.dict(os.environ, OTT_MOVIES_PRIVATE="0", OTT_MOVIES_HOME=tmp.name)
         home.start()
         self.addCleanup(home.stop)
         self.root = Path(tmp.name)

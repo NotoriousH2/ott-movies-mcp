@@ -7,7 +7,7 @@ from threading import Lock
 from typing import Any, Literal
 
 from catalog import key, GENRES, SERVICES
-from catalog_cache import directory
+from catalog_cache import directory, private_mode, private_notice
 
 ALIASES = {key(alias): code for code, (name, _, *aliases) in SERVICES.items()
            for alias in [code, name, *aliases]}
@@ -71,6 +71,8 @@ def movie_preferences(action: Literal["read", "update", "append", "clear"] = "re
     """사용자가 요청한 로컬 취향만 조회합니다. 저장과 삭제는 사용자 동의 후 confirm=true로 호출합니다.
     update는 전달한 항목을 교체하고 append는 목록에 추가합니다. clear는 전체 프로필을 삭제합니다.
     """
+    if private_mode():
+        return private_notice()
     fields = {k: v for k, v in locals().items() if k not in ("action", "confirm") and v is not None}
     if action not in ("read", "update", "append", "clear") or bool(fields) != (action in ("update", "append")):
         return dict(status="invalid_filter", message="작업과 저장할 항목을 확인하세요.")

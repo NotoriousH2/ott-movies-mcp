@@ -10,6 +10,18 @@ from mcp.client.stdio import stdio_client
 ROOT = Path(__file__).resolve().parents[1]
 
 
+async def check_private(home):
+    params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "server.py")],
+                                   env={"OTT_MOVIES_HOME": home, "OTT_MOVIES_PRIVATE": "1"})
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        assert (await session.call_tool("movie_options", {})).structuredContent["private_mode"]
+        for name, args in [("movie_preferences", {"action": "read"}), ("movie_cache", {"action": "clear"}),
+                           ("create_movie_page", {"titles": ["달"], "subscriptions": ["티빙"]})]:
+            assert (await session.call_tool(name, args)).structuredContent["status"] == "private_mode"
+        assert not list(Path(home).iterdir())
+
+
 async def main(home):
     params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "server.py")],
                                    env={"OTT_MOVIES_HOME": home, "OTT_MOVIES_CACHE": "1"})
@@ -124,4 +136,5 @@ async def main(home):
 
 if __name__ == "__main__":
     with TemporaryDirectory() as home:
+        asyncio.run(check_private(home))
         asyncio.run(main(home))

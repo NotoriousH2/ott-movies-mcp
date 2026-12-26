@@ -1,6 +1,7 @@
 """Shared MCP/CLI movie selection."""
 import argparse
 import json
+import os
 import sys
 from difflib import SequenceMatcher
 from unicodedata import normalize
@@ -10,7 +11,7 @@ from typing import Any, Literal
 
 from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, movie_details, today
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
-from catalog_cache import movie_cache
+from catalog_cache import movie_cache, private_mode, private_notice
 
 VERSION = "0.7.0-dev"
 QUESTION = (
@@ -22,7 +23,8 @@ QUESTION = (
 
 def movie_options() -> dict[str, Any]:
     """Return the subscription question and supported search filters for Korea."""
-    return dict(version=VERSION, question=QUESTION, region="KR", services=[s[0] for s in SERVICES.values()],
+    return dict(version=VERSION, private_mode=private_mode(), question=QUESTION, region="KR",
+                services=[s[0] for s in SERVICES.values()],
                 genres=list(GENRES.values()))
 
 
@@ -410,6 +412,8 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
     heading은 선택 사항입니다. 구독을 다시 확인해 로컬 HTML로 저장하고 포스터는 열 때 외부에서 읽습니다.
     reasons에는 제목 순서대로 추천 이유를 입력합니다. 동명 작품이면 years에 각 작품의 연도를 입력합니다.
     """
+    if private_mode():
+        return private_notice()
     from cards import save_page
     if (not 1 <= len(titles) <= 6 or not heading.strip() or len(heading) > 80
             or (years is not None and (len(years) != len(titles) or any(not 1800 <= y <= 2200 for y in years)))
@@ -475,6 +479,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="한국 OTT 구독 영화 검색 및 추천")
     p.add_argument("--version", action="version", version=VERSION)
+    p.add_argument("--private", action="store_true", help="프로필, 조회 캐시, 카드 파일 없이 실행")
     p.add_argument("--subscriptions", nargs="+")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--title", default="")
@@ -509,6 +514,8 @@ if __name__ == "__main__":
     p.add_argument("--limit", type=int, default=5)
     p.add_argument("--kinolights-ids", type=int, nargs="+")
     args = vars(p.parse_args())
+    if args.pop("private"):
+        os.environ["OTT_MOVIES_PRIVATE"] = "1"
     cache_action = args.pop("cache")
     if cache_action:
         if any(v != p.get_default(k) for k, v in args.items()):

@@ -19,8 +19,16 @@ def directory():
     return Path(os.environ.get("OTT_MOVIES_HOME") or Path.home() / ".ott-movies")
 
 
+def private_mode():
+    return os.environ.get("OTT_MOVIES_PRIVATE") == "1"
+
+
+def private_notice():
+    return dict(status="private_mode", message="공용 PC 모드에서는 프로필과 캐시, 추천 파일을 사용하지 않습니다.")
+
+
 def enabled():
-    return os.environ.get("OTT_MOVIES_CACHE", "1") != "0"
+    return not private_mode() and os.environ.get("OTT_MOVIES_CACHE", "1") != "0"
 
 
 @contextmanager
@@ -68,6 +76,8 @@ def movie_cache(action: Literal["status", "clear"] = "status") -> dict[str, Any]
     """영화 조회 캐시 상태를 확인합니다. 삭제를 요청한 경우에만 clear를 사용합니다. 취향 기록은 유지합니다."""
     if action not in ("status", "clear"):
         return dict(status="invalid_filter")
+    if private_mode():
+        return private_notice()
     count = 0
     if (directory() / "catalog.sqlite3").is_file():
         try:
