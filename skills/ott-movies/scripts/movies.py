@@ -153,7 +153,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
     subscriptions는 서비스 이름 배열. genres는 하나 이상 일치, avoid_genres와 watched(제목)는 제외.
-    연도와 분은 경계 포함, limit 1~15. 쿠팡플레이는 기본 인기 순위만 조회.
+    연도와 분은 경계 포함, limit 1~15. 쿠팡플레이는 공개 순위에서 페이지당 최대 12건을 확인합니다.
     순위 외에는 웹 검색으로 확인한 kinolights.com/season/숫자의 숫자를 kinolights_ids에 전달(최대 12개).
     status=unavailable은 조회 실패, partial은 일부 실패. warnings를 확인해 제공 여부를 단정하지 않는다.
     use_profile은 저장된 구독과 추천 조건을 적용합니다. 제목 검색에는 구독만 사용합니다.
@@ -197,8 +197,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         return dict(status="invalid_filter", message="감독과 배우 이름을 확인하세요.")
     people = {role: PERSON_NAMES.get(key(n), n.strip()) for role, n in
               (("DIRECTOR", director), ("ACTOR", actor)) if n}
-    if not 1 <= page <= 50 or (page > 1 and codes == ["cou"]):
-        return dict(status="invalid_filter", message="후보 페이지는 1~50입니다. 쿠팡플레이는 첫 페이지만 지원합니다.")
+    if not 1 <= page <= 50 or (page > 1 and kinolights_ids):
+        return dict(status="invalid_filter", message="후보 페이지는 1~50입니다. 작품 번호를 직접 지정하면 첫 페이지만 지원합니다.")
     if (not 1 <= limit <= 15 or (max_minutes is not None and max_minutes < 1)
             or any(y is not None and not 1800 <= y <= 2200 for y in (min_year, max_year))
             or (min_year and max_year and min_year > max_year) or wanted & avoid
@@ -251,15 +251,21 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
             films.extend(justwatch(other, prefix, *params[2:]))
         except CATALOG_ERRORS:
             warnings.append("비슷한 제목을 추가로 조회할 수 없습니다.")
-    if "cou" in codes and page == 1:
+    if "cou" in codes:
         try:
-            extra, notices = coupang(title, kinolights_ids)
-            films.extend(extra)
+            kino_title = title
+            if title and title.isascii() and not kinolights_ids:
+                exact = [f["title"] for f in films if key(title) in titles_of(f)]
+                if not exact:
+                    exact = [f["title"] for f in movie_details(title).get("movies", [])]
+                if len(set(exact)) == 1:
+                    kino_title = exact[0]
+            extra, notices = coupang(kino_title, kinolights_ids, page)
+            collect(extra)
             warnings.extend(notices)
+            incomplete |= any("실패" in n for n in notices)
         except CATALOG_ERRORS:
             failed.append("키노라이츠")
-    elif "cou" in codes:
-        warnings.append("쿠팡플레이는 첫 페이지에서만 조회합니다.")
     if failed:
         warnings.append(", ".join(failed) + " 조회 실패. 해당 서비스에서 시청 불가하다는 뜻은 아닙니다.")
     if people:
@@ -285,10 +291,10 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                     max_minutes, min_year, max_year, limit, window)
     status = "partial" if incomplete else "ok" if result else "no_match"
     if failed:
-        sources_requested = 2 if other and "cou" in codes and page == 1 else 1
+        sources_requested = 2 if other and "cou" in codes else 1
         status = "unavailable" if len(failed) == sources_requested else "partial"
     return dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
-                page=page, next_page=page + 1 if more and page < 50 else None,
+                page=page, next_page=page + 1 if more and page < 50 and not kinolights_ids else None,
                 warnings=warnings, movies=result, **period)
 
 
