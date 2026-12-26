@@ -2,6 +2,8 @@
 import argparse
 import json
 import sys
+from difflib import SequenceMatcher
+from unicodedata import normalize
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any, Literal
@@ -40,17 +42,41 @@ def dated_movies(films, window, start, end):
             yield dict(film, dates=matches, streaming={s: film["streaming"][s] for s in matches})
 
 
+def titles_of(film):
+    return {key(film[k]) for k in ("title", "original_title", "english_title") if film.get(k)}
+
+
+def title_match(query, names):
+    if query in names:
+        return "exact"
+    if any(query in n for n in names):
+        return "partial"
+    if len(query) >= 3:
+        for n in names:
+            if len(n) < 3 or re_digits(n) != re_digits(query):
+                continue
+            if SequenceMatcher(None, normalize("NFD", query), normalize("NFD", n)).ratio() >= .82:
+                return "similar"
+
+
+def re_digits(s):
+    return "".join(c for c in s if c.isdigit())
+
+
 def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, limit, window=None):
     chosen = {}
     query = key(title)
     for film in films:
         name = key(film["title"])
-        original = key(film["original_title"] or "")
+        names = titles_of(film)
         year, runtime = film["year"], film["minutes"]
-        if not name or not film["streaming"] or name in watched or (original and original in watched):
+        if not name or not film["streaming"] or names & watched:
             continue
-        if query and query not in name and query not in original:
-            continue
+        film = dict(film)
+        if query:
+            film["match"] = title_match(query, names)
+            if not film["match"]:
+                continue
         if max_minutes and (not runtime or runtime > max_minutes):
             continue
         if (min_year and (not year or year < min_year)) or (max_year and (not year or year > max_year)):
@@ -70,8 +96,8 @@ def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year
         chosen[identity] = film
 
     def rank(film):
-        names = (key(film["title"]), key(film["original_title"] or ""))
-        return (bool(query and query in names), len(genres.intersection(film["genres"])),
+        score = {"exact": 3, "partial": 2, "similar": 1}.get(film.get("match"), 0)
+        return (score, len(genres.intersection(film["genres"])),
                 film["imdb"] or 0)
     ordered = sorted(chosen.values(), key=rank, reverse=True)
     if window:
@@ -88,6 +114,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 use_profile: bool = False, window: Literal["new", "ending"] | None = None,
                 days: int = 7) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
+    title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
     subscriptions는 서비스 이름 배열. genres는 하나 이상 일치, avoid_genres와 watched(제목)는 제외.
     연도와 분은 경계 포함, limit 1~15. 쿠팡플레이는 기본 인기 순위만 조회.
     순위 외에는 웹 검색으로 확인한 kinolights.com/season/숫자의 숫자를 kinolights_ids에 전달(최대 12개).
@@ -161,6 +188,12 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
             films.extend(justwatch(*params, ending=True) if window else justwatch(*params))
         except CATALOG_ERRORS:
             failed.append("JustWatch")
+    if other and not films and not failed and not window and len(key(title)) >= 4:
+        try:
+            prefix = key(title)[:max(3, len(key(title)) // 2)]
+            films.extend(justwatch(other, prefix, *params[2:]))
+        except CATALOG_ERRORS:
+            warnings.append("비슷한 제목을 추가로 조회할 수 없습니다.")
     if "cou" in codes:
         try:
             extra, notices = coupang(title, kinolights_ids)
@@ -204,7 +237,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                                kinolights_ids=kinolights_ids)
         if "movies" in response:
             response["movies"] = [m for m in response["movies"]
-                                  if key(title) in (key(m["title"]), key(m["original_title"] or ""))]
+                                  if m["match"] == "exact"]
             if not response["movies"] and response["status"] == "ok":
                 response["status"] = "no_match"
         return response

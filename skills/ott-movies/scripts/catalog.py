@@ -37,6 +37,7 @@ query Movies($where: TitleFilter!, $count: Int!) {
     edges { node {
       ... on Movie {
         objectType
+        english: content(country: US, language: en) { title }
         content(country: KR, language: ko) {
           title originalTitle originalReleaseYear runtime shortDescription
           fullPath genres { shortName } scoring { imdbScore }
@@ -139,6 +140,7 @@ def _offers(body, codes, day, ending):
         movies.append(movie(info["title"], info.get("originalTitle"), info.get("originalReleaseYear"),
                             info.get("runtime"), tags, info.get("shortDescription"),
                             (info.get("scoring") or {}).get("imdbScore"), links, "https://www.justwatch.com" + path))
+        movies[-1]["english_title"] = (node.get("english") or {}).get("title")
         if day or ending:
             movies[-1]["offer_dates"] = dates
     return movies
@@ -149,6 +151,7 @@ query MovieDetails($where: TitleFilter!) {
   popularTitles(country: KR, filter: $where, first: 12, sortBy: POPULAR) {
     edges { node { ... on Movie {
       objectType
+      english: content(country: US, language: en) { title }
       content(country: KR, language: ko) {
         title originalTitle originalReleaseYear originalReleaseDate runtime fullPath
         productionCountries ageCertification genres { shortName } scoring { imdbScore }
@@ -188,6 +191,7 @@ def _details(body, title, year):
                 continue
             info = node["content"]
             names = [key(info.get(k) or "") for k in ("title", "originalTitle")]
+            names.append(key((node.get("english") or {}).get("title") or ""))
             if key(title) not in names or (year and info.get("originalReleaseYear") != year):
                 continue
             path = info.get("fullPath") or ""
@@ -266,6 +270,7 @@ def kino_movie(number):
             film = movie(item["titleKr"], item.get("titleOri") or item.get("titleEn"),
                          item.get("openYear"), item.get("showTime"), tags, item.get("synopsis"),
                          item.get("imdbScore"), {"cou": offer.get("url")}, KINO + path)
+            film["english_title"] = item.get("titleEn")
             film["offer_dates"] = {"쿠팡플레이": {"new": offer.get("openDate"), "ending": offer.get("expireDate")}}
             return film
 

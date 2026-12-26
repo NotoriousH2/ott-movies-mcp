@@ -67,6 +67,18 @@ class Movies(unittest.TestCase):
         self.assertEqual([m["title"] for m in result], ["별", "별", "별똥별"])
         self.assertEqual(set(result[0]["streaming"]), {"쿠팡플레이", "티빙"})
 
+    @patch("movies.justwatch")
+    def test_alias_and_typo(self, lookup):
+        item = dict(film("너의 이름은."), original_title="君の名は。", english_title="Your Name.")
+        lookup.return_value = [item]
+        for query in ("너의이름은", "君の名は", "YOUR NAME"):
+            self.assertEqual(find_movies(["티빙"], title=query)["movies"][0]["match"], "exact")
+        self.assertFalse(find_movies(["티빙"], watched=["Your Name"])["movies"])
+        lookup.side_effect = [[], [film("인터스텔라"), film("인터스텔라 2")]]
+        out = find_movies(["티빙"], title="인터스텔러")
+        self.assertEqual([m["match"] for m in out["movies"]], ["similar"])
+        self.assertEqual(lookup.call_args.args[1], "인터스")
+
     @patch("movies.justwatch", side_effect=TimeoutError)
     def test_failure_is_distinct_from_no_matches(self, lookup):
         self.assertEqual(find_movies(["티빙"])["status"], "unavailable")
