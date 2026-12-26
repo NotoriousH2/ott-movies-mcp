@@ -183,6 +183,7 @@ python skills/ott-movies/scripts/movies.py --subscriptions 티빙 왓챠 --title
 이미 본 영화와 좋아하거나 싫어한 영화는 추천 대상에서 제외합니다.
 제목 검색과 일반 일괄 조회에는 저장된 구독 목록만 적용합니다.
 일괄 추천은 `recommendation=true` 또는 `--recommendation`을 추가합니다.
+이때 후보 제목과 함께 선호 장르와 상영시간 상한이 JustWatch에 전달됩니다.
 추천 카드에는 `use_profile=true`만으로 저장한 조건을 적용합니다.
 
 ```sh

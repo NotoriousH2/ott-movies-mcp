@@ -396,6 +396,7 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
             or (years is not None and (len(years) != len(titles) or any(not 1800 <= y <= 2200 for y in years)))
             or (reasons is not None and (len(reasons) != len(titles) or any(len(r) > 400 for r in reasons)))):
         return dict(status="invalid_filter", message="영화 1~6편과 제목 순서에 맞는 추천 이유, 개봉연도를 확인하세요.")
+    original = None
     if reasons and not years:
         original = check_availability_batch(titles, subscriptions, kinolights_ids, use_profile)
         if "results" not in original:
@@ -419,6 +420,13 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
     for i, row in enumerate(batch["results"]):
         warnings.extend(row["warnings"])
         films = [m for m in row["movies"] if years is None or m["year"] == years[i]]
+        if original and films:
+            prior = original["results"][i]["movies"]
+            identities = {(m["title"], m["year"]) for m in prior}
+            if any((m["title"], m["year"]) not in identities for m in films):
+                skipped.append(dict(title=titles[i], status="ambiguous",
+                                    years=list(dict.fromkeys(m["year"] for m in prior + films))))
+                continue
         if len(films) != 1:
             state = "ambiguous" if films else row["status"] if row["status"] != "ok" else "no_match"
             skipped.append(dict(title=titles[i], status=state, years=[f["year"] for f in films]))

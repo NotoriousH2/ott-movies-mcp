@@ -19,6 +19,10 @@ async def main(home):
         tools = await session.list_tools()
         names = {t.name for t in tools.tools}
         assert {"movie_options", "find_movies", "check_availability_batch", "create_movie_page"} <= names
+        fields = {t.name: set(t.inputSchema["properties"]) for t in tools.tools}
+        assert {"page", "offset", "watched"} <= fields["find_movies"]
+        assert {"recommendation", "use_profile"} <= fields["check_availability_batch"]
+        assert {"watched", "max_minutes", "avoid_genres"} <= fields["create_movie_page"]
         assert (await session.get_prompt("movie_night")).messages
         theme = "꿈과 현실의 경계가 모호한 영화"
         prompt = await session.get_prompt("movie_night", arguments={"theme": theme})
@@ -39,6 +43,10 @@ async def main(home):
         assert (await call("movie_preferences"))["profile"]["watched"] == ["달"]
         assert (await call("movie_preferences", action="clear", confirm=True))["status"] == "cleared"
 
+        assert (await find(subscriptions=["티빙"], offset=-1))["status"] == "invalid_filter"
+        invalid = await call("check_availability_batch", titles=["달"], subscriptions=["티빙"],
+                             recommendation=True, max_minutes=0)
+        assert invalid["status"] == "invalid_filter"
         assert (await find())["status"] == "ask_subscriptions"
         assert (await call("movie_details", title=" "))["status"] == "invalid_filter"
         assert (await call("movie_cache"))["entries"] == 0

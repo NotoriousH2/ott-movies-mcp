@@ -68,6 +68,13 @@ class CardTests(unittest.TestCase):
         self.assertNotIn("path", out)
         fetch.assert_called_once()
 
+    @patch("movies.justwatch", side_effect=[[sample(1999)], [sample(2020)]])
+    def test_changed_year_between_requests(self, fetch):
+        out = create_movie_page(["달"], ["티빙"], reasons=["1999년판"])
+        self.assertEqual(out["status"], "ask_year")
+        self.assertEqual(out["skipped"][0]["years"], [1999, 2020])
+        self.assertNotIn("path", out)
+
     def test_cli_question(self):
         script = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts/movies.py"
         out = subprocess.check_output([sys.executable, "-S", str(script)])
