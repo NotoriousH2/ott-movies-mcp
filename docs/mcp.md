@@ -15,6 +15,8 @@ MCP 클라이언트에서 `find_movies`를 선택합니다.
 `status`에 `ask_subscriptions`가 반환됩니다.
 `version`은 실행 중인 서버가 불러온 검색 스크립트의 버전입니다.
 클라이언트는 `question`을 사용자에게 표시하고 응답을 기다립니다.
+`Netflix with ads`와 `Netflix Standard with ads`는 넷플릭스 광고형으로 조회합니다.
+`Netflix`는 일반 요금제로 조회합니다.
 
 | 항목 | 역할 |
 | --- | --- |

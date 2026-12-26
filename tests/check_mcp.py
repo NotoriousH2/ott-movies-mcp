@@ -60,6 +60,11 @@ async def main(home):
             return await call("find_movies", **kwargs)
 
         assert (await call("check_availability_batch", titles=["기생충"]))["status"] == "ask_subscriptions"
+        assert (await find(subscriptions=["Netflix with dogs"]))["status"] == "ask_subscriptions"
+        plan = await call("movie_preferences", action="update", subscriptions=["Netflix with ads"], confirm=True)
+        assert plan["status"] == "saved"
+        assert (await call("movie_preferences"))["profile"]["subscriptions"] == ["넷플릭스 광고형"]
+        assert (await call("movie_preferences", action="clear", confirm=True))["status"] == "cleared"
         pref = await call("movie_preferences", action="update", watched=["달"], confirm=True)
         assert pref["status"] == "saved"
         assert (await call("movie_preferences"))["profile"]["watched"] == ["달"]

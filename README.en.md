@@ -61,6 +61,7 @@ Do not fall back to scripts or web search.
 ```
 
 Check for `ask_subscriptions`, then tell the agent which services you use.
+Use `Netflix with ads` or `Netflix Standard with ads` for the ad-supported plan.
 
 ## Try a movie night
 
