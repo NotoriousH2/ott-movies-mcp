@@ -43,6 +43,12 @@ class CardTests(unittest.TestCase):
         self.assertEqual(create_movie_page(titles, **opts)["titles"], ["꽃"])
         self.assertEqual(create_movie_page(titles, **opts, min_year=2021)["status"], "no_match")
 
+    @patch("movies.justwatch", return_value=[sample(1984), sample(2021)])
+    def test_reasons_cannot_move_between_remakes(self, lookup):
+        out = create_movie_page(["달"], ["티빙"], watched=["달 (1984)"], reasons=["1984년 영화"])
+        self.assertEqual(out["status"], "ask_year")
+        self.assertFalse((self.root / "pages").exists())
+
     def test_cli_question(self):
         script = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts/movies.py"
         out = subprocess.check_output([sys.executable, "-S", str(script)])

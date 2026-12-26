@@ -176,7 +176,7 @@ python skills/ott-movies/scripts/movies.py --subscriptions 티빙 왓챠 --title
 기록은 실행 계정의 `~/.ott-movies/preferences.json`에 평문으로 저장됩니다.
 공용 장비에서는 사용자마다 `OTT_MOVIES_HOME`을 별도 폴더로 지정하세요.
 
-### 저장한 조건으로 추천받기
+## 저장한 조건으로 추천받기
 
 `find_movies`에 `use_profile`을 true로 지정하면 이번에 생략한 구독, 장르, 제외 장르와 상영시간을 적용합니다.
 이미 본 영화와 좋아하거나 싫어한 영화는 추천 대상에서 제외합니다.

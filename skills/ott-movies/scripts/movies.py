@@ -381,6 +381,14 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
             or (years is not None and (len(years) != len(titles) or any(not 1800 <= y <= 2200 for y in years)))
             or (reasons is not None and (len(reasons) != len(titles) or any(len(r) > 400 for r in reasons)))):
         return dict(status="invalid_filter", message="영화 1~6편과 제목 순서에 맞는 추천 이유, 개봉연도를 확인하세요.")
+    if reasons and not years:
+        original = check_availability_batch(titles, subscriptions, kinolights_ids, use_profile)
+        if "results" not in original:
+            return original
+        ambiguous = [dict(title=row["query"], status="ambiguous", years=[m["year"] for m in row["movies"]])
+                     for row in original["results"] if len(row["movies"]) > 1]
+        if ambiguous:
+            return dict(status="ask_year", skipped=ambiguous, warnings=[])
     batch = check_availability_batch(titles, subscriptions, kinolights_ids, use_profile,
                                      recommendation=True, genres=genres, avoid_genres=avoid_genres, watched=watched,
                                      max_minutes=max_minutes, min_year=min_year, max_year=max_year,
