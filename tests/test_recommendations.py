@@ -76,6 +76,17 @@ class RecommendationCases(unittest.TestCase):
         self.assertEqual(find_movies(**args)["movies"], usual)
         self.assertEqual(find_movies(**args, prefer_genres=["공포"])["status"], "invalid_filter")
 
+    @patch("movies.justwatch", return_value=CATALOG)
+    def test_feedback_extends_profile(self, lookup):
+        from movies import movie_preferences
+        with TemporaryDirectory() as home, patch.dict(os.environ, OTT_MOVIES_HOME=home):
+            movie_preferences("update", subscriptions=["티빙"], avoid_genres=["공포"], confirm=True)
+            opts = dict(use_profile=True, exclude_more=["드라마"])
+            out = find_movies(**opts, prefer_genres=["코미디"])
+            self.assertFalse(any(set(m["genres"]) & {"공포", "드라마"} for m in out["movies"]))
+            self.assertEqual(create_movie_page(["한밤", "달빛", "별길"], **opts)["titles"], ["별길"])
+            self.assertEqual(movie_preferences()["profile"]["avoid_genres"], ["공포"])
+
     @patch("catalog.fetch", side_effect=AssertionError("external lookup"))
     @patch("movies.justwatch", return_value=CATALOG)
     def test_constraints_and_order(self, lookup, network):

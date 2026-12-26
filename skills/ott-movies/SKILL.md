@@ -118,14 +118,14 @@ python scripts/movies.py --subscriptions 티빙 --shown "듄 (1984)" "기생충 
 줄거리와 분위기를 대조한 뒤 조건에 맞는 후보를 다시 고릅니다.
 
 - “코미디면 더 좋아”는 `find_movies`의 `prefer_genres`로 순서만 바꿉니다. 다른 장르도 남습니다.
-- “공포는 빼 줘”는 기존 제외 목록에 공포를 더합니다. “90분까지”는 `max_minutes`로 적용합니다.
+- “공포도 빼 줘”는 `exclude_more`에 공포를 넣어 저장한 제외 목록을 유지합니다. “90분까지”는 `max_minutes`로 적용합니다.
 - “너무 우울해”는 줄거리를 읽고 판단합니다. 드라마 전체를 제외하지 않습니다.
 
-조건이 바뀌면 이전에 제시한 작품을 유지한 채 첫 페이지부터 검색합니다.
+조건이 바뀌면 앞서 소개한 작품을 `shown`으로 제외하고 첫 페이지부터 검색합니다.
 “이번만”이라는 요청은 프로필에 저장하지 않습니다.
 
 ```sh
-python scripts/movies.py --subscriptions 티빙 --prefer-genres 코미디 --avoid-genres 공포 --max-minutes 90
+python scripts/movies.py --subscriptions 티빙 --prefer-genres 코미디 --exclude-more 공포 --max-minutes 90
 ```
 
 ## 후보 더 보기
