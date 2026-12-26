@@ -164,6 +164,13 @@ def recommendation_filters(profile, genres, avoid_genres, max_minutes, watched):
             (watched or []) + excluded)
 
 
+def search_services(subscriptions):
+    # A single option may contain several services. Keep empty or unknown
+    # entries for validation, never silently drop part of a subscription.
+    return [part.strip() for value in subscriptions
+            for part in value.replace("，", ",").split(",")]
+
+
 def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 genres: list[str] | None = None, avoid_genres: list[str] | None = None,
                 watched: list[str] | None = None, max_minutes: int | None = None,
@@ -206,6 +213,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 profile, genres, avoid_genres, max_minutes, watched)
     if not subscriptions:
         return dict(status="ask_subscriptions", **movie_options())
+    subscriptions = search_services(subscriptions)
     unknown = [s for s in subscriptions if key(s) not in ALIASES]
     if unknown:
         return dict(status="ask_subscriptions", unknown=unknown, **movie_options())
@@ -397,6 +405,8 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
         if recommendation:
             genres, avoid_genres, max_minutes, watched = recommendation_filters(
                 stored["profile"], genres, avoid_genres, max_minutes, watched)
+    if subscriptions:
+        subscriptions = search_services(subscriptions)
     if not subscriptions or any(key(s) not in ALIASES for s in subscriptions):
         return find_movies(subscriptions)
 
