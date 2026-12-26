@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any, Literal
 
-from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, movie_details, today
+from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, exact_details, justwatch, key, movie_details, today
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
 from catalog_cache import movie_cache, private_mode, private_notice
 
@@ -61,7 +61,7 @@ def credited(film, people):
     if "credits" in film:
         credits = film.pop("credits")
     else:
-        details = movie_details(film["title"], film["year"])
+        details = exact_details(film["title"], film["year"])
         if details["status"] == "unavailable":
             raise ValueError("Missing credits")
         matches = details.get("movies", [])
@@ -351,12 +351,15 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                              watched: list[str] | None = None, max_minutes: int | None = None,
                              min_year: int | None = None, max_year: int | None = None,
                              director: str = "", actor: str = "", shown: list[str] | None = None,
-                      exclude_more: list[str] | None = None) -> dict[str, Any]:
+                             exclude_more: list[str] | None = None, page: int = 1) -> dict[str, Any]:
     """영화 1~12편을 입력 순서대로 확인합니다. compact=true는 줄거리를 생략합니다.
+    다음 페이지는 해당 작품의 next_lookup으로 titles와 page만 바꿔 다시 조회합니다.
     추천 후보는 recommendation=true로 확인합니다. use_profile도 켜면 저장한 추천 조건을 적용합니다.
     """
     if not titles or len(titles) > 12 or any(not key(t) or len(t) > 160 for t in titles):
         return dict(status="invalid_filter", message="영화 제목을 1개 이상 12개 이하로 입력하세요.")
+    if not 1 <= page <= 50 or (page != 1 and len(titles) != 1):
+        return dict(status="invalid_filter", message="다음 페이지는 제목 하나와 1~50 사이의 페이지로 조회하세요.")
     if use_profile and (subscriptions is None or recommendation):
         stored = movie_preferences()
         if "profile" not in stored:
@@ -370,13 +373,15 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
         return find_movies(subscriptions)
 
     def check(title):
-        response = find_movies(subscriptions=subscriptions, title=title, limit=15,
+        response = find_movies(subscriptions=subscriptions, title=title, limit=15, page=page,
                                kinolights_ids=kinolights_ids, compact=compact,
                                genres=genres, avoid_genres=avoid_genres, watched=watched,
                                max_minutes=max_minutes, min_year=min_year, max_year=max_year,
                                director=director, actor=actor, shown=shown, exclude_more=exclude_more)
         if "movies" in response:
             response.pop("next_offset", None)
+            if response.get("next_page") and response["status"] in ("ok", "no_match"):
+                response["next_lookup"] = dict(titles=[title], page=response["next_page"])
             response["movies"] = [m for m in response["movies"]
                                   if m["match"] == "exact"]
             if not response["movies"] and response["status"] == "ok":
@@ -552,8 +557,8 @@ if __name__ == "__main__":
         p.error("인물 조건은 영화 검색에서만 사용하세요.")
     if (titles or action) and args["offset"]:
         p.error("--offset은 영화 검색에서만 사용하세요.")
-    if (titles or action) and args["page"] != 1:
-        p.error("--page는 영화 검색에서만 사용하세요.")
+    if action and args["page"] != 1:
+        p.error("--profile에는 --page를 사용할 수 없습니다.")
     if (titles or action) and (args["window"] or args["days"] != 7):
         p.error("기간 검색은 --titles 또는 --profile과 함께 사용할 수 없습니다.")
     confirm = args.pop("confirm")
@@ -571,7 +576,7 @@ if __name__ == "__main__":
             p.error("--titles에는 --limit을 사용할 수 없습니다.")
         output = check_availability_batch(titles, args["subscriptions"], args["kinolights_ids"],
                                           args["use_profile"], args["compact"], recommendation,
-                                          **{k: args[k] for k in filters})
+                                          page=args["page"], **{k: args[k] for k in filters})
     else:
         output = find_movies(**args)
     print(json.dumps(output, ensure_ascii=False, indent=None if args["compact"] else 2))

@@ -204,7 +204,39 @@ query MovieDetails($where: TitleFilter!) {
 
 
 def movie_details(title: str, year: int | None = None) -> dict[str, Any]:
-    """영화의 한국어 제목 또는 원제로 감독, 출연진과 관람 등급을 확인합니다. 동명 작품은 year로 구분합니다."""
+    """동명 영화는 year로 구분합니다. candidates는 원제, 연도와 감독을 대조할 미확정 후보입니다."""
+    result = exact_details(title, year)
+    if year is None or result["status"] != "no_match":
+        return result
+
+    # Keep possible remakes and regional release dates out of exact matches.
+    related = exact_details(title)
+    if related["status"] == "unavailable":
+        return related
+    films = related["movies"]
+    nearby = [f for f in films if isinstance(f["year"], int) and abs(f["year"] - year) <= 1]
+    originals = {f["original_title"] for f in films}
+    if len(originals) == 1:
+        original = originals.pop()
+        if isinstance(original, str) and len(original) <= 160 and key(original) not in ("", key(title)):
+            retry = exact_details(original, year)
+            if retry["status"] == "unavailable":
+                if not nearby:
+                    return retry
+                result.update(status="partial", warnings=["원제 조회에 실패해 연도가 가까운 후보만 표시합니다."])
+            same = [f for f in retry["movies"] if key(f["original_title"] or "") == key(original)]
+            if same:
+                result["candidates"] = same
+                result["candidate_basis"] = "original_title"
+    if nearby and "candidates" not in result:
+        result["candidates"] = nearby
+        result["candidate_basis"] = "release_year"
+    if "candidates" in result:
+        result["message"] = "원제와 연도, 감독을 대조하세요. 후보의 구독 여부는 별도 조회가 필요합니다."
+    return result
+
+
+def exact_details(title, year=None):
     if not key(title) or len(title) > 160 or (year is not None and not 1800 <= year <= 2200):
         return dict(status="invalid_filter", message="제목과 개봉연도를 확인하세요.")
     where = {"objectTypes": ["MOVIE"], "searchQuery": title.strip()}
