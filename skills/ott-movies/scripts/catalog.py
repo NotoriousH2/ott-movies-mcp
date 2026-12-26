@@ -32,8 +32,9 @@ KINO_GENRES = {"멜로/로맨스":"로맨스", "서사/드라마":"드라마", "
                "애니메이션":"애니메이션", "시대물":"역사", "뮤지컬":"음악", "미스터리":"스릴러",
                "미스테리":"스릴러", "어드벤처":"액션"}
 QUERY = """
-query Movies($where: TitleFilter!, $count: Int!) {
-  popularTitles(country: KR, filter: $where, first: $count, sortBy: POPULAR) {
+query Movies($where: TitleFilter!, $count: Int!, $skip: Int!) {
+  popularTitles(country: KR, filter: $where, first: $count, offset: $skip, sortBy: POPULAR) {
+    pageInfo { hasNextPage }
     edges { node {
       ... on Movie {
         objectType
@@ -91,7 +92,13 @@ NEW_QUERY = (QUERY.replace("popularTitles", "newTitles")
 ENDING_QUERY = QUERY.replace("sortBy: POPULAR", "sortBy: AVAILABLE_TO")
 
 
-def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None, ending=False):
+class Page(list):
+    def __init__(self, films, has_next):
+        super().__init__(films)
+        self.has_next = has_next
+
+
+def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None, ending=False, page=1):
     where = {"objectTypes": ["MOVIE"], "packages": sorted(codes), "monetizationTypes": ["FLATRATE"]}
     if title:
         where["searchQuery"] = title
@@ -102,11 +109,12 @@ def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None
     if min_year or max_year:
         where["releaseYear"] = {"min": min_year, "max": max_year}
     query = NEW_QUERY if day else ENDING_QUERY if ending else QUERY
-    variables = {"where": where, "count": 60}
+    variables = {"where": where, "count": 60, "skip": 60 * (page - 1)}
     if day:
         variables["day"] = day
     body = json.dumps({"query": query, "variables": variables}).encode()
-    return cached(today().encode() + body, lambda: _offers(body, codes, day, ending))
+    data = cached(today().encode() + body, lambda: _offers(body, codes, day, ending))
+    return Page(**data[0]) if data else Page([], False)
 
 
 def _offers(body, codes, day, ending):
@@ -114,7 +122,8 @@ def _offers(body, codes, day, ending):
     if result.get("errors"):
         raise ValueError("JustWatch query failed")
     movies = []
-    for edge in result["data"]["newTitles" if day else "popularTitles"]["edges"]:
+    connection = result["data"]["newTitles" if day else "popularTitles"]
+    for edge in connection["edges"]:
         node = edge["node"]
         if node.get("objectType") != "MOVIE":
             continue
@@ -143,7 +152,8 @@ def _offers(body, codes, day, ending):
         movies[-1]["english_title"] = (node.get("english") or {}).get("title")
         if day or ending:
             movies[-1]["offer_dates"] = dates
-    return movies
+    more = bool((connection.get("pageInfo") or {}).get("hasNextPage"))
+    return [dict(films=movies, has_next=more)] if movies or more else []
 
 
 DETAILS_QUERY = """

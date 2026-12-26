@@ -23,6 +23,17 @@ class Movies(unittest.TestCase):
         self.assertEqual(find_movies(["왓챠"], genres=["잘못된 장르"])["status"], "invalid_filter")
         fetch.assert_not_called()
 
+    @patch("catalog.fetch")
+    def test_page_after_local_filtering(self, fetch):
+        fetch.return_value = json.dumps({"data": {"popularTitles": {
+            "edges": [], "pageInfo": {"hasNextPage": True}}}})
+        result = find_movies(["티빙"], page=2)
+        self.assertEqual(result["next_page"], 3)
+        self.assertEqual(json.loads(fetch.call_args.args[1])["variables"]["skip"], 60)
+        for page in (0, 51):
+            self.assertEqual(find_movies(["티빙"], page=page)["status"], "invalid_filter")
+        fetch.assert_called_once()
+
     @patch("movies.justwatch", return_value=[])
     def test_aliases_and_plan(self, lookup):
         result = find_movies(["Netflix", "넷플릭스 광고형", "티빙", "TVING", "Apple TV+", "프라임비디오"])
