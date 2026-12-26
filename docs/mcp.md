@@ -248,6 +248,21 @@ python skills/ott-movies/scripts/movies.py --details 기생충 --year 2019
 구독 정보 없이 JustWatch 한국 검색 결과 최대 12편에서 제목이 일치하는 영화를 찾습니다.
 구독으로 시청할 수 있는지는 `find_movies`에서 확인합니다.
 
+### 공용 PC에서 검색하기
+
+스킬 폴더에서 다음 명령을 실행합니다. 이후 명령에도 매번 `--private`을 붙입니다.
+
+```sh
+python -B scripts/movies.py --private --subscriptions 티빙 --limit 3
+```
+
+MCP는 서버 실행 환경에 `OTT_MOVIES_PRIVATE=1`을 지정하고 앱을 재시작합니다.
+`movie_options`의 `private_mode`가 `true`인지 확인합니다. 스킬도 같은 환경 변수를 지원합니다.
+
+공용 PC 모드에서는 조회 캐시를 사용하지 않습니다.
+프로필 조회와 변경, 캐시 관리, 카드 생성 요청은 `status=private_mode`로 응답합니다.
+기존 프로필과 캐시, HTML 파일은 그대로 유지합니다. 앱 대화와 외부 조회 기록은 이 설정의 적용 대상에서 제외됩니다.
+
 ## 11. 영화 조회 캐시 관리하기
 
 동일한 조건으로 검색하면 저장한 영화 정보를 최대 10분간 재사용합니다.
@@ -271,6 +286,8 @@ python skills/ott-movies/scripts/movies.py --cache status
 - 실행 환경에서 `OTT_MOVIES_CACHE=0`을 지정하면 조회 결과를 읽거나 저장하지 않습니다.
 
 캐시를 비우면 다음 검색에서 외부 서비스에 다시 요청합니다.
+저장 폴더의 `catalog.sqlite3`에서 조회 항목만 지웁니다. 파일 자체와 `preferences.json`, `pages/`의 카드가 남습니다.
+캐시를 비워도 디스크에 남은 내용까지 지워진다고 보장할 수 없습니다.
 프로필에 저장한 구독 정보와 시청 기록은 유지됩니다.
 
 ## 후보 비교와 최종 선택

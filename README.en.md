@@ -129,6 +129,9 @@ These unofficial sources can miss titles. Availability changes by plan and date.
 <img width="100%" alt="How the skill and MCP server share search logic" src="docs/assets/architecture.svg">
 
 The skill and MCP server share a ten-minute cache. Profiles are optional and require confirmation.
+On a shared PC, add `--private` to each skill command or set `OTT_MOVIES_PRIVATE=1` for the server and restart.
+Check that `movie_options` returns `private_mode: true`. This disables profiles, caching and HTML creation.
+Existing files, chat history and external catalog requests are unaffected.
 Local data defaults to `~/.ott-movies`. Set `OTT_MOVIES_HOME` to use a different directory.
 Pages retain titles and recommendation text until you delete the files.
 Opening a page loads posters from the external catalog sites.

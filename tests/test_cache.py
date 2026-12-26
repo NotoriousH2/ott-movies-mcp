@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts"
 sys.path.insert(0, str(SCRIPTS))
 from catalog_cache import cached, movie_cache
-from movies import find_movies
+from movies import create_movie_page, find_movies, movie_options
 from preferences import movie_preferences
 
 
@@ -23,6 +23,26 @@ class CacheTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         self.loader = Mock(return_value=[{"title": "달"}])
+
+    def test_shared_pc(self):
+        movie_preferences("append", liked=["별"], confirm=True)
+        cached(b"film", self.loader)
+        with patch.dict(os.environ, OTT_MOVIES_PRIVATE="1"):
+            self.assertTrue(movie_options()["private_mode"])
+            self.assertEqual(cached(b"film", lambda: []), [])
+            for result in [movie_cache(), movie_cache("clear"), movie_preferences(),
+                           movie_preferences("clear", confirm=True), find_movies(use_profile=True),
+                           create_movie_page(["별"], subscriptions=["티빙"])]:
+                self.assertEqual(result["status"], "private_mode")
+        self.assertEqual(movie_cache()["entries"], 1)
+        self.assertEqual(movie_preferences()["profile"], {"liked": ["별"]})
+
+    def test_private_cli(self):
+        for args in (["--profile", "update", "--liked", "별", "--confirm"], ["--cache", "status"],
+                     ["--cards", "--titles", "별", "--subscriptions", "티빙"]):
+            data = subprocess.check_output([sys.executable, "-S", str(SCRIPTS / "movies.py"), "--private", *args])
+            self.assertEqual(json.loads(data)["status"], "private_mode")
+        self.assertEqual(list(Path(os.environ["OTT_MOVIES_HOME"]).iterdir()), [])
 
     def test_expiry(self):
         with patch("catalog_cache.time", return_value=1000):
