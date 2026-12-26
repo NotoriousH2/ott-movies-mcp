@@ -99,6 +99,13 @@ def re_digits(s):
     return "".join(c for c in s if c.isdigit())
 
 
+def shown_key(value):
+    title, _, suffix = value.strip().rpartition(" (")
+    if title and suffix.lower() in ("?)", "none)", "null)"):
+        return key(title), 0
+    return film_key(value)
+
+
 def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, window=None):
     chosen = {}
     query = key(title)
@@ -108,7 +115,7 @@ def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year
         year, runtime = film["year"], film["minutes"]
         if not name or not film["streaming"]:
             continue
-        if any((n, None) in watched or (n, year) in watched for n in names):
+        if any((n, None) in watched or (n, year or 0) in watched for n in names):
             continue
         film = dict(film)
         if query:
@@ -172,7 +179,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     use_profile은 저장된 구독과 추천 조건을 적용합니다. 제목 검색에는 구독만 사용합니다.
     compact=true는 줄거리와 대체 제목 등을 생략합니다. 후보를 많이 비교할 때 사용합니다.
     director와 actor는 감독과 배우 이름입니다. 크레딧의 영문 이름을 권장합니다. 둘 다 지정하면 교집합입니다.
-    shown은 이번 대화에 이미 제시한 제목 (연도) 목록입니다. 목록 변경 시 offset은 0부터 시작합니다.
+    shown은 이번 대화에 이미 제시한 영화의 shown_key 목록입니다. 목록 변경 시 offset은 0부터 시작합니다.
     같은 조건이면 next_offset을 offset에 넣고 같은 page에서 계속합니다.
     next_offset이 없으면 next_page로 이동하며 offset은 0으로 되돌립니다.
     window는 신규 등록(new) 또는 종료 예정(ending)입니다. days는 오늘을 포함한 1~14일입니다.
@@ -305,14 +312,17 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         period = dict(window=window, start=start.isoformat(), end=end.isoformat())
         warnings.append("날짜가 확인된 구독 상품만 표시합니다. 제공처의 전체 목록과 다를 수 있습니다.")
         films = dated_movies(films, window, start, end)
-    excluded = {film_key(s) for s in (watched or []) + (shown or [])}
+    excluded = {film_key(s) for s in watched or []}
+    excluded.update(shown_key(s) for s in shown or [])
     ranked = select(films, title, wanted, avoid, excluded,
                     max_minutes, min_year, max_year, window)
     result = ranked[offset:offset + limit]
+    for film in result:
+        film["shown_key"] = f"{film['title']} ({film['year'] or '?'})"
     next_offset = offset + limit if offset + limit < len(ranked) else None
     if compact:
         fields = {"title", "year", "minutes", "genres", "imdb", "streaming", "sources",
-                  "dates", "matched_people", "match", "certification_kr"}
+                  "dates", "matched_people", "match", "certification_kr", "shown_key"}
         result = [{k: v for k, v in m.items() if k in fields and v is not None} for m in result]
     status = "partial" if incomplete else "ok" if result else "no_match"
     if failed:
