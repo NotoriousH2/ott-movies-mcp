@@ -149,7 +149,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 limit: int = 5, kinolights_ids: list[int] | None = None,
                 use_profile: bool = False, window: Literal["new", "ending"] | None = None,
                 days: int = 7, page: int = 1,
-                director: str = "", actor: str = "") -> dict[str, Any]:
+                director: str = "", actor: str = "", compact: bool = False) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
     subscriptions는 서비스 이름 배열. genres는 하나 이상 일치, avoid_genres와 watched(제목)는 제외.
@@ -157,6 +157,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     순위 외에는 웹 검색으로 확인한 kinolights.com/season/숫자의 숫자를 kinolights_ids에 전달(최대 12개).
     status=unavailable은 조회 실패, partial은 일부 실패. warnings를 확인해 제공 여부를 단정하지 않는다.
     use_profile은 저장된 구독과 추천 조건을 적용합니다. 제목 검색에는 구독만 사용합니다.
+    compact=true는 줄거리와 대체 제목 등을 생략합니다. 후보를 많이 비교할 때 사용합니다.
     director와 actor는 감독과 배우 이름입니다. 크레딧의 영문 이름을 권장합니다. 둘 다 지정하면 교집합입니다.
     page는 60편 단위 후보 페이지입니다. next_page가 있으면 같은 조건으로 다음 후보를 요청할 수 있습니다.
     window는 신규 등록(new) 또는 종료 예정(ending)입니다. days는 오늘을 포함한 1~14일입니다.
@@ -289,6 +290,10 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         films = dated_movies(films, window, start, end)
     result = select(films, title, wanted, avoid, {key(s) for s in watched or []},
                     max_minutes, min_year, max_year, limit, window)
+    if compact:
+        fields = {"title", "year", "minutes", "genres", "imdb", "streaming", "sources",
+                  "dates", "matched_people", "match", "certification_kr"}
+        result = [{k: v for k, v in m.items() if k in fields and v is not None} for m in result]
     status = "partial" if incomplete else "ok" if result else "no_match"
     if failed:
         sources_requested = 2 if other and "cou" in codes else 1
@@ -300,8 +305,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
 
 def check_availability_batch(titles: list[str], subscriptions: list[str] | None = None,
                              kinolights_ids: list[int] | None = None,
-                             use_profile: bool = False) -> dict[str, Any]:
-    """영화 제목 1~12개를 입력 순서대로 확인합니다. 결과마다 상태와 동명 작품의 연도를 확인하세요."""
+                             use_profile: bool = False, compact: bool = False) -> dict[str, Any]:
+    """compact=true로 줄거리 등을 생략할 수 있습니다. 영화 제목 1~12개를 입력 순서대로 확인합니다. 결과마다 상태와 동명 작품의 연도를 확인하세요."""
     if not titles or len(titles) > 12 or any(not key(t) or len(t) > 160 for t in titles):
         return dict(status="invalid_filter", message="영화 제목을 1개 이상 12개 이하로 입력하세요.")
     if use_profile and subscriptions is None:
@@ -314,7 +319,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
 
     def check(title):
         response = find_movies(subscriptions=subscriptions, title=title, limit=15,
-                               kinolights_ids=kinolights_ids)
+                               kinolights_ids=kinolights_ids, compact=compact)
         if "movies" in response:
             response["movies"] = [m for m in response["movies"]
                                   if m["match"] == "exact"]
@@ -359,6 +364,7 @@ if __name__ == "__main__":
         p.add_argument("--" + arg, nargs="+")
     for arg in ("max-minutes", "min-year", "max-year"):
         p.add_argument("--" + arg, type=int)
+    p.add_argument("--compact", action="store_true")
     p.add_argument("--director", default="")
     p.add_argument("--actor", default="")
     p.add_argument("--page", type=int, default=1)
@@ -392,7 +398,7 @@ if __name__ == "__main__":
     if not action and (liked or disliked or confirm):
         p.error("저장 작업에는 --profile을 지정하세요.")
     if action:
-        if args["use_profile"] or args["kinolights_ids"] or args["limit"] != 5 or any(
+        if args["compact"] or args["use_profile"] or args["kinolights_ids"] or args["limit"] != 5 or any(
                 args[k] is not None for k in ("min_year", "max_year")):
             p.error("프로필 작업에 검색 전용 조건을 사용할 수 없습니다.")
         fields = {k: args[k] for k in ("subscriptions", "genres", "avoid_genres", "watched", "max_minutes")}
@@ -402,7 +408,7 @@ if __name__ == "__main__":
                                              "min_year", "max_year")) or args["limit"] != 5:
             p.error("--titles에는 --subscriptions와 --kinolights-ids만 함께 사용하세요.")
         output = check_availability_batch(titles, args["subscriptions"], args["kinolights_ids"],
-                                          args["use_profile"])
+                                          args["use_profile"], args["compact"])
     else:
         output = find_movies(**args)
-    print(json.dumps(output, ensure_ascii=False, indent=2))
+    print(json.dumps(output, ensure_ascii=False, indent=None if args["compact"] else 2))
