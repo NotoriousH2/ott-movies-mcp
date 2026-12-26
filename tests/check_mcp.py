@@ -30,7 +30,13 @@ async def main(home):
         assert "check_availability_batch" in init.instructions and "create_movie_page" in init.instructions
         tools = await session.list_tools()
         names = {t.name for t in tools.tools}
-        assert {"movie_options", "find_movies", "check_availability_batch", "create_movie_page"} <= names
+        assert {"movie_options", "find_movies", "check_availability_batch", "create_movie_page",
+                "movie_preferences", "movie_cache", "movie_details"} <= names
+        schemas = {t.name: t.inputSchema for t in tools.tools}
+        assert schemas["find_movies"]["properties"]["title"]["type"] == "string"
+        assert schemas["check_availability_batch"]["required"] == ["titles"]
+        assert schemas["find_movies"]["properties"]["window"]["anyOf"][0]["enum"] == ["new", "ending"]
+        assert schemas["movie_preferences"]["properties"]["confirm"]["default"] is False
         fields = {t.name: set(t.inputSchema["properties"]) for t in tools.tools}
         assert all("shown" in fields[k] for k in ("find_movies", "check_availability_batch", "create_movie_page"))
         assert {"page", "offset", "watched", "prefer_genres", "exclude_more"} <= fields["find_movies"]
