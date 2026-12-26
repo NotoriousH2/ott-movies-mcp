@@ -13,7 +13,8 @@ from catalog_cache import movie_cache
 RECOMMEND = (
     "영화 추천에는 대화에서 확인한 구독 서비스를 사용한다. 모르면 구독 서비스만 묻고 답을 기다린다. "
     "분위기나 소재만 말해도 추천 요청으로 처리한다. 사용자에게 작품명이나 화면 제목을 요구하지 않는다. "
-    "요청 문장을 title에 넣지 않는다. 주제에 맞는 후보를 직접 골라 check_availability_batch로 확인한다. "
+    "요청 문장을 title에 넣지 않는다. 주제에 맞는 후보를 직접 골라 check_availability_batch의 recommendation=true로 확인한다. "
+    "검색과 카드에 같은 조건을 전달하고 저장된 취향을 요청한 경우 use_profile=true를 유지한다. "
     "조건 검색은 find_movies로 진행한다. 줄거리와 연도를 대조하고 시청한 작품과 제외 조건을 반영한다. "
     "확인된 영화 중 기본 세 편까지 고르고 각 작품이 요청에 맞는 이유를 스포일러 없이 적는다. "
     "로컬 파일을 열 수 있으면 카드 요청을 생략해도 create_movie_page로 추천 화면을 만든다. "
