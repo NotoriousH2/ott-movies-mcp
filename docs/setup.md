@@ -21,7 +21,7 @@ cd ott-movies-mcp
 에이전트의 사용자 또는 프로젝트 스킬 폴더에 [ott-movies](../skills/ott-movies) 폴더 전체를 복사합니다.
 
 - 이미 설치한 경우 아래 절차에 따라 원본과 설치본 비교
-- `ott-movies` 안에 `SKILL.md`와 `scripts/` 전체가 있는지 확인
+- `ott-movies` 안에 `SKILL.md`와 `reference.md`, `scripts/` 전체가 있는지 확인
 - 추천 화면에 필요한 `scripts/cards.py`와 `scripts/cards.html` 확인
 
 스킬만 설치할 때는 서버 등록을 생략하고 [재시작](#2-재시작) 단계로 이동합니다.
