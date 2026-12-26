@@ -16,7 +16,7 @@ LINK = "https://watcha.com/contents/mAB12"
 
 def html(state="in_service", title="달", playable=True):
     item = dict(id="mAB12", contentType="movies", titles={"original": title},
-                playability=dict(inService=state == "in_service", playable=playable, availability=state))
+                playability=dict(inService=state == "in_service", playable=playable, availability=state, duration=5400))
     route = dict(contentCode="mAB12", ogData=dict(result=item))
     data = dict(loaderData={"routes/contents.$code._index": route})
     table = []
@@ -96,4 +96,29 @@ class Watcha(unittest.TestCase):
             self.assertEqual(result["movies"], [])
             check.reset_mock()
             movies.check_availability_batch(["달"], ["왓챠"])
-            check.assert_called_once_with(LINK, "달")
+            check.assert_called_once_with(LINK, "달", 90)
+
+    def test_reused_code_and_duration(self):
+        films = [movie("달", None, y, 90, [], "", 7, {"wac": LINK}, "source") for y in (1990, 2020)]
+        with patch("movies.justwatch", return_value=films), patch("watcha.page", return_value=html()):
+            self.assertEqual(watcha.verify(LINK, "달", 135), "unknown")
+            out = movies.find_movies(["왓챠"], min_year=2020)
+            self.assertEqual(out["watcha"][0]["status"], "unknown")
+            self.assertFalse(out["movies"])
+            with patch("cards.save_page") as save:
+                movies.create_movie_page(["달"], ["왓챠"], years=[1990])
+                save.assert_not_called()
+
+    def test_window_order_and_timeout_cursor(self):
+        first = movie("달", None, 2020, 90, [], "", 8, {"wac": LINK, "tvk": None}, "source")
+        first["offer_dates"] = {"왓챠": {"ending": "2026-01-01"}, "티빙": {"ending": "2026-01-07"}}
+        second = movie("별", None, 2020, 90, [], "", 7, {"tvk": None}, "source")
+        second["offer_dates"] = {"티빙": {"ending": "2026-01-02"}}
+        with patch("movies.justwatch", return_value=[first, second]), patch("movies.today", return_value="2026-01-01"):
+            with patch("watcha.verify", return_value="conflict"):
+                out = movies.find_movies(["티빙", "왓챠"], window="ending", limit=1)
+                self.assertEqual(out["movies"][0]["title"], "별")
+            with patch("watcha.verify", return_value="unknown"):
+                out = movies.find_movies(["티빙", "왓챠"], limit=1)
+                self.assertEqual((out["status"], out["next_offset"]), ("partial", 1))
+            self.assertEqual(movies.find_movies(["티빙"], " ", exact_only=True)["status"], "invalid_filter")

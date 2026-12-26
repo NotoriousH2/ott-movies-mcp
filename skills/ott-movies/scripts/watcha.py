@@ -49,15 +49,18 @@ def parse(html, code):
     title = get(get(item, "titles"), "original")
     info = get(item, "playability")
     state = get(info, "availability")
+    duration = get(info, "duration")
+    if type(duration) is not int or duration <= 0:
+        return None
     if state == "unavailable":
-        return dict(title=title, state="conflict")
+        return dict(title=title, duration=duration, state="conflict")
     if (state == "in_service" and get(info, "inService") is True
             and get(info, "playable") is True):
-        return dict(title=title, state="listed")
+        return dict(title=title, duration=duration, state="listed")
     return None
 
 
-def verify(link, title):
+def verify(link, title, minutes=None):
     if not isinstance(link, str):
         return "unknown"
     match = re.fullmatch(r"https://watcha\.com/(?:ko/)?contents/([a-zA-Z0-9]{4,24})/?", link)
@@ -70,8 +73,10 @@ def verify(link, title):
         return [result] if result else []
 
     try:
-        rows = cached(("watcha-v1:" + code).encode(), load)
+        rows = cached(("watcha-v2:" + code).encode(), load)
         if len(rows) == 1 and key(rows[0]["title"]) == key(title):
+            if minutes and abs(minutes * 60 - rows[0]["duration"]) > 180:
+                return "unknown"
             if rows[0]["state"] in ("listed", "conflict"):
                 return rows[0]["state"]
     except CATALOG_ERRORS + (RecursionError,):
@@ -79,16 +84,32 @@ def verify(link, title):
     return "unknown"
 
 
-def corroborate(films):
-    """Check only the requested slice, retaining other providers and their dates."""
-    candidates = [m for m in films if "왓챠" in m["streaming"]]
+def ambiguous_links(films):
+    years = {}
+    for film in films:
+        link = film["streaming"].get("왓챠")
+        if link:
+            years.setdefault(link.rstrip("/").split("/")[-1], set()).add(film["year"])
+    return {code for code, values in years.items() if len(values) > 1}
+
+
+def corroborate(films, ambiguous):
+    """Keep other providers and their dates when removing a Watcha offer."""
+    candidates = [m for m in films if "왓챠" in m["streaming"] and not m.get("_checked")]
     if not candidates:
         return films, []
+
+    def check(film):
+        link = film["streaming"]["왓챠"]
+        if link and link.rstrip("/").split("/")[-1] in ambiguous:
+            return "unknown"
+        return verify(link, film["title"], film["minutes"])
+
     issues = []
     with ThreadPoolExecutor(max_workers=3) as pool:
-        states = pool.map(verify, [m["streaming"]["왓챠"] for m in candidates],
-                          [m["title"] for m in candidates])
+        states = pool.map(check, candidates)
         for film, state in zip(candidates, states):
+            film["_checked"] = True
             if state == "listed":
                 continue
             film["streaming"] = dict(film["streaming"])

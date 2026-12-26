@@ -12,7 +12,7 @@ from typing import Any, Literal
 from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, exact_details, justwatch, key, movie_details, today
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
 from catalog_cache import movie_cache, private_mode, private_notice
-from watcha import corroborate
+from watcha import ambiguous_links, corroborate
 
 VERSION = "0.7.0"
 QUESTION = (
@@ -219,6 +219,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     avoid = {GENRE_NAMES[key(s)] for s in avoid_genres}
     preferred = {GENRE_NAMES[key(s)] for s in prefer_genres or []}
     title = title.strip()
+    if exact_only and not title:
+        return dict(status="invalid_filter", message="정확한 제목을 입력하세요.")
     if (window not in (None, "new", "ending") or not 1 <= days <= 14):
         return dict(status="invalid_filter", message="조회 기간은 오늘을 포함해 1일부터 14일까지입니다.")
     if any(n and (not key(n) or len(n) > 100) for n in (director, actor)):
@@ -303,6 +305,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
             failed.append("키노라이츠")
     if failed:
         warnings.append(", ".join(failed) + " 조회 실패. 해당 서비스에서 시청 불가하다는 뜻은 아닙니다.")
+    ambiguous = ambiguous_links(films)
     if people:
         verified = []
         for film in films:
@@ -328,10 +331,21 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                     max_minutes, min_year, max_year, window, preferred)
     if title and exact_only:
         ranked = [film for film in ranked if film["match"] == "exact"]
-    result = ranked[offset:offset + limit]
-    for film in result:
+    for film in ranked:
         film["shown_key"] = f"{film['title']} ({film['year'] or '?'})"
-    result, issues = corroborate(result)
+    issues = []
+    if window and "wac" in codes:
+        # Only mixed dates can move a film to another page after verification.
+        mixed = [m for m in ranked if "왓챠" in m["dates"] and len(set(m["dates"].values())) > 1]
+        _, issues = corroborate(mixed, ambiguous)
+        nearest = max if window == "new" else min
+        ranked.sort(key=lambda m: nearest(m["dates"].values()), reverse=window == "new")
+        incomplete |= any(issue["status"] == "unknown" for issue in issues)
+    result, selected = corroborate(ranked[offset:offset + limit], ambiguous)
+    for film in result:
+        film.pop("_checked", None)
+    unstable = incomplete or bool(failed)
+    issues.extend(selected)
     if issues:
         for issue in issues:
             reason = "서비스 중단 표시" if issue["status"] == "conflict" else "상태 확인 실패"
@@ -346,7 +360,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     if failed:
         sources_requested = 2 if other and "cou" in codes else 1
         status = "unavailable" if len(failed) == sources_requested else "partial"
-    if status == "partial":
+    if status == "partial" and unstable:
         next_offset = None
         warnings.append("일부 조회에 실패해 순서가 바뀔 수 있습니다. 같은 페이지를 처음부터 다시 확인하세요.")
     return dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
