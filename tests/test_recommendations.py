@@ -1,5 +1,6 @@
 """Deterministic checks of agent-selected candidates, without live catalogs or an LLM."""
 import os
+import re
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -30,8 +31,8 @@ TITLES = list(dict.fromkeys(m["title"] for m in CATALOG))
 CASES = [
     ("꿈 같은 영화, 공포는 빼고 두 시간 이내", dict(genres=["SF"], avoid_genres=["공포"], max_minutes=120),
      [("기억의 방", 2000), ("기억의 방", 2020)]),
-    ("2000년판은 봤어. 리메이크는 괜찮아", dict(watched=["기억의 방 (2000)"], genres=["SF"], min_year=2020),
-     [("한밤", 2021), ("기억의 방", 2020)]),
+    ("2000년판은 봤어. 리메이크는 괜찮아", dict(watched=["기억의 방 (2000)"], genres=["SF"]),
+     [("한밤", 2021), ("장거리", 2019), ("기억의 방", 2020)]),
     ("두 시간 안에 끝나는 드라마", dict(genres=["드라마"], max_minutes=120),
      [("기억의 방", 2020), ("달빛", 2012)]),
     ("코미디는 이미 본 별길 빼고", dict(genres=["코미디"], watched=["별길"]), []),
@@ -58,9 +59,15 @@ class RecommendationCases(unittest.TestCase):
                 for m in found["movies"]:
                     self.assertEqual(list(m["streaming"]), ["티빙"])
                 if expected:
-                    page = create_movie_page([t for t, _ in expected], years=[y for _, y in expected], **args)
-                    self.assertEqual(page["status"], "ok")
+                    rejected = [(m["title"], m["year"]) for m in CATALOG
+                                if (m["title"], m["year"]) not in expected]
+                    candidates = (expected + rejected)[:6]
+                    page = create_movie_page([t for t, _ in candidates], years=[y for _, y in candidates], **args)
+                    self.assertEqual(page["status"], "partial")
                     self.assertEqual(page["titles"], [t for t, _ in expected])
+                    html = Path(page["path"]).read_text("utf8")
+                    actual = re.findall(r'<h2>([^<]+)</h2>\s*<div class="meta">(\d{4})', html)
+                    self.assertEqual([(t, int(y)) for t, y in actual], expected)
                 else:
                     self.assertEqual(create_movie_page(["별길"], **args)["status"], "no_match")
                     self.assertFalse((Path(home) / "pages").exists())
