@@ -19,8 +19,9 @@ Copy one prompt into your agent. Both paths require local Python 3.10 or later.
 ```text
 https://github.com/NotoriousH2/ott-movies-mcp/tree/main/skills/ott-movies
 Install only the ott-movies skill in this agent. Leave all MCP settings unchanged.
-Copy the entire folder. Verify SKILL.md and scripts, including cards.html.
-Report the installation path and stop.
+Compare any existing copy with the source. Report differences and ask before replacing it.
+Back up the old folder outside the skill directory before any approved replacement.
+Install the entire folder. Report its path and version and stop.
 ```
 
 #### B. Skill and local MCP server
@@ -30,8 +31,9 @@ Use an agent that can launch a local stdio process.
 ```text
 https://github.com/NotoriousH2/ott-movies-mcp/blob/main/docs/setup.md
 Follow step 1 to install the ott-movies skill and register its local stdio MCP server.
-Reuse existing installations. Preserve other servers and settings.
-Report the skill path and server registration status and stop.
+Compare both installations with the source. Report differences and ask before replacement.
+Preserve backups, other servers and settings.
+Report the source version, skill path and server registration status and stop.
 ```
 
 ### 2. Restart
@@ -41,19 +43,20 @@ Restart your app or terminal session, then open a new conversation.
 ### 3. Test
 
 Use the test that matches your installation. The subscription question is in Korean.
+Check that the returned version matches the source version. If it is missing or different, check the paths and restart.
 
 #### A. Skill test
 
 ```text
 Run scripts/movies.py from the ott-movies skill with no arguments.
-Show me the subscription question.
+Show me the version and subscription question.
 ```
 
 #### B. MCP test
 
 ```text
 Call find_movies on the ott-movies MCP server with {}.
-Show me status and question. If the tool is unavailable, report the error and stop.
+Show me version, status and question. If the tool is unavailable, report the error and stop.
 Do not fall back to scripts or web search.
 ```
 

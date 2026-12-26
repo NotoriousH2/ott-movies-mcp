@@ -41,6 +41,9 @@ async def main(home):
             assert not result.isError, result.content
             return result.structuredContent
 
+        options = await call("movie_options")
+        assert options["version"] and (await call("find_movies"))["version"] == options["version"]
+
         async def find(**kwargs):
             return await call("find_movies", **kwargs)
 

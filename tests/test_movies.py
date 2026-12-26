@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -15,6 +16,12 @@ def film(name="별", year=2020, minutes=100, service="tvk", rating=7):
 
 @patch.dict("os.environ", OTT_MOVIES_CACHE="0")
 class Movies(unittest.TestCase):
+    def test_installed_version(self):
+        script = Path(catalog.__file__).with_name("movies.py")
+        version = subprocess.check_output([sys.executable, "-S", str(script), "--version"], text=True).strip()
+        self.assertTrue(version)
+        self.assertEqual(version, find_movies()["version"])
+
     @patch("catalog.fetch", side_effect=AssertionError("unexpected web request"))
     def test_ask_before_search(self, fetch):
         for services in (None, [], ["티빙", "모르는 서비스"]):

@@ -12,6 +12,7 @@ from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, m
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
 from catalog_cache import movie_cache
 
+VERSION = "0.7.0-dev"
 QUESTION = (
     "어떤 OTT를 구독하고 계세요? 넷플릭스, 왓챠, 티빙, 웨이브, 쿠팡플레이, "
     "애플TV, 아마존 프라임 비디오 중 여러 개를 골라도 됩니다. "
@@ -21,7 +22,7 @@ QUESTION = (
 
 def movie_options() -> dict[str, Any]:
     """Return the subscription question and supported search filters for Korea."""
-    return dict(question=QUESTION, region="KR", services=[s[0] for s in SERVICES.values()],
+    return dict(version=VERSION, question=QUESTION, region="KR", services=[s[0] for s in SERVICES.values()],
                 genres=list(GENRES.values()))
 
 
@@ -473,6 +474,7 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="한국 OTT 구독 영화 검색 및 추천")
+    p.add_argument("--version", action="version", version=VERSION)
     p.add_argument("--subscriptions", nargs="+")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--title", default="")
