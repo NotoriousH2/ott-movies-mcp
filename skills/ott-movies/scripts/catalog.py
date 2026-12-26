@@ -98,8 +98,10 @@ def media(info):
 
 
 def movie(title, original, year, minutes, genres, overview, rating, links, source):
+    overview = overview if isinstance(overview, str) else ""
     return dict(title=title, original_title=original, year=int(year) if year else None,
-                minutes=minutes, genres=list(dict.fromkeys(genres)), overview=(overview or "")[:160],
+                minutes=minutes, genres=list(dict.fromkeys(genres)), overview=overview[:160],
+                overview_truncated=len(overview) > 160,
                 imdb=rating, streaming={SERVICES[c][0]: watch_link(c, link) or source for c, link in links.items()},
                 sources=[source])
 
@@ -135,7 +137,7 @@ def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None
     if day:
         variables["day"] = day
     body = json.dumps({"query": query, "variables": variables}).encode()
-    data = cached(today().encode() + body, lambda: _offers(body, codes, day, ending))
+    data = cached(b"overview2:" + today().encode() + body, lambda: _offers(body, codes, day, ending))
     return Page(**data[0]) if data else Page([], False)
 
 
@@ -318,7 +320,7 @@ def coupang_offer(item):
 
 
 def kino_page(path):
-    return cached(("poster:" + today() + KINO + path).encode(), lambda: _kino_rows(path))
+    return cached(("overview2:" + today() + KINO + path).encode(), lambda: _kino_rows(path))
 
 
 def _kino_rows(path):

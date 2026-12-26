@@ -99,12 +99,12 @@ async def main(home):
         services = ["넷플릭스", "왓챠", "티빙"]
         candidates = await call("check_availability_batch", subscriptions=services,
                                 titles=["인셉션", "멀홀랜드 드라이브", "퍼펙트 블루", "이터널 선샤인"])
-        reviewed = await call("check_availability_batch", subscriptions=services,
-                              titles=["인셉션"], recommendation=True, compact=True)
-        assert reviewed["review"]["needs_overview"] == [m["shown_key"] for m in reviewed["results"][0]["movies"]]
         picks = [m for row in candidates["results"] for m in row["movies"]
                  if m.get("overview") and m["year"] and m["streaming"]][:3]
         assert picks
+        reviewed = await call("check_availability_batch", subscriptions=services,
+                              titles=[picks[0]["title"]], recommendation=True, compact=True)
+        assert picks[0]["shown_key"] in reviewed["review"]["needs_overview"]
         cards = await call("create_movie_page", subscriptions=services,
                            titles=[m["title"] for m in picks], years=[m["year"] for m in picks])
         assert cards["titles"] == [m["title"] for m in picks]

@@ -57,11 +57,24 @@ class RecommendationCases(unittest.TestCase):
         self.assertCountEqual(compact["review"]["needs_overview"], result["review"]["needs_year"])
         self.assertNotIn("review", check_availability_batch(**args))
 
+    @patch("movies.justwatch")
+    def test_missing_and_truncated_overviews(self, lookup):
+        def candidate(name, text):
+            return movie(name, None, 2000, 90, ["SF"], text, 7, {"tvk": None}, "source")
+        lookup.return_value = [candidate("별", ["bad"]), candidate("달", "밤" * 161),
+                               candidate("집", "집" * 160), dict(candidate("산", ""), overview=["bad"])]
+        args = dict(titles=["별", "달", "집", "산"], subscriptions=["티빙"])
+        result = check_availability_batch(**args, recommendation=True)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["review"]["needs_overview"], ["별 (2000)", "산 (2000)"])
+        self.assertEqual(result["review"]["truncated_overview"], ["달 (2000)"])
+        self.assertEqual(result["results"][0]["movies"][0]["overview"], "")
+
     @patch("movies.justwatch", side_effect=TimeoutError)
     def test_failed_recommendation_keeps_status(self, lookup):
         result = check_availability_batch(["기억의 방"], ["티빙"], recommendation=True)
         self.assertEqual(result["status"], "unavailable")
-        self.assertEqual(result["review"], {"needs_overview": [], "needs_year": []})
+        self.assertEqual(result["review"], {"needs_overview": [], "truncated_overview": [], "needs_year": []})
 
     @patch("movies.justwatch", return_value=CATALOG)
     def test_other_three_are_session_only(self, lookup):

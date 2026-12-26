@@ -407,7 +407,8 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
         candidates = [film for row in results.values() for film in row.get("movies", [])]
         output["review"] = dict(
             needs_overview=list(dict.fromkeys(f["shown_key"] for f in candidates
-                                              if not (f.get("overview") or "").strip())),
+                                              if not isinstance(f.get("overview"), str) or not f["overview"].strip())),
+            truncated_overview=list(dict.fromkeys(f["shown_key"] for f in candidates if f.get("overview_truncated"))),
             needs_year=list(dict.fromkeys(f["shown_key"] for row in results.values()
                                           for f in row.get("movies", [])
                                           if not f.get("year") or len(row["movies"]) > 1)),
