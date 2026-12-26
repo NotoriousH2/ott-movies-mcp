@@ -22,7 +22,8 @@ SERVICES = {
     "atp": ("애플TV", "tv.apple.com", "appletv", "appletv+", "Apple TV Plus", "애플티비", "애플tv+", "애플티비플러스", "애플티비+"),
     "prv": ("아마존 프라임 비디오", "primevideo.com", "primevideo", "amazonprimevideo",
             "아마존프라임", "프라임비디오", "amazonprime"),
-    "nfa": ("넷플릭스 광고형", "netflix.com", "넷플릭스광고형스탠다드", "넷플광고형"),
+    "nfa": ("넷플릭스 광고형", "netflix.com", "넷플릭스광고형스탠다드", "넷플광고형",
+            "Netflix with ads", "Netflix Standard with ads", "넷플릭스 스탠다드 광고형"),
 }
 GENRES = dict(act="액션", ani="애니메이션", cmy="코미디", crm="범죄", doc="다큐멘터리",
               drm="드라마", fml="가족", fnt="판타지", hst="역사", hrr="공포", msc="음악",

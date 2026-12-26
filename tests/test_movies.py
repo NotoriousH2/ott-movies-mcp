@@ -88,6 +88,18 @@ class Movies(unittest.TestCase):
         self.assertIsNone(out["next_offset"])
 
     @patch("movies.justwatch", return_value=[])
+    def test_ad_plan_names(self, lookup):
+        for alias in ("Netflix with ads", "NETFLIX Standard With Ads", "넷플릭스 스탠다드 광고형"):
+            find_movies([alias, "Apple TV+"])
+            self.assertEqual(lookup.call_args.args[0], ["nfa", "atp"])
+        find_movies(["Netflix"])
+        self.assertEqual(lookup.call_args.args[0], ["nfx"])
+        lookup.reset_mock()
+        result = find_movies(["Netflix with dogs", "Apple TV+"])
+        self.assertEqual(result["unknown"], ["Netflix with dogs"])
+        lookup.assert_not_called()
+
+    @patch("movies.justwatch", return_value=[])
     def test_aliases_and_plan(self, lookup):
         result = find_movies(["Netflix", "넷플릭스 광고형", "티빙", "TVING", "Apple TV+", "프라임비디오"])
         self.assertEqual(lookup.call_args.args[0], ["nfa", "tvk", "atp", "prv"])
