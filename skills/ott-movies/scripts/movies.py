@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, movie_details, today
 from preferences import ALIASES, GENRE_NAMES, movie_preferences
+from catalog_cache import movie_cache
 
 QUESTION = (
     "어떤 OTT를 구독하고 계세요? 넷플릭스, 왓챠, 티빙, 웨이브, 쿠팡플레이, "
@@ -232,6 +233,7 @@ if __name__ == "__main__":
     mode.add_argument("--title", default="")
     mode.add_argument("--titles", nargs="+")
     mode.add_argument("--details", metavar="TITLE")
+    mode.add_argument("--cache", choices=["status", "clear"])
     p.add_argument("--year", type=int)
     mode.add_argument("--profile", choices=["read", "update", "append", "clear"])
     p.add_argument("--confirm", action="store_true")
@@ -247,6 +249,12 @@ if __name__ == "__main__":
     p.add_argument("--limit", type=int, default=5)
     p.add_argument("--kinolights-ids", type=int, nargs="+")
     args = vars(p.parse_args())
+    cache_action = args.pop("cache")
+    if cache_action:
+        if any(v != p.get_default(k) for k, v in args.items()):
+            p.error("--cache는 단독으로 사용하세요.")
+        print(json.dumps(movie_cache(cache_action), ensure_ascii=False, indent=2))
+        sys.exit(0)
     titles = args.pop("titles")
     details, year = args.pop("details"), args.pop("year")
     if details is not None:

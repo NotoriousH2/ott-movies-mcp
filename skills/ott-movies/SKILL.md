@@ -132,6 +132,17 @@ python scripts/movies.py --details 기생충 --year 2019
 가능하면 OTT 공식 페이지나 키노라이츠의 정액제 항목을 추가로 확인합니다.
 검색 결과만으로 해당 서비스에 작품이 없다고 단정하지 않습니다.
 
+## 조회 캐시 관리
+
+같은 검색 결과는 최대 10분간 재사용합니다.
+캐시 상태를 요청하면 `movie_cache`의 `status`를 호출합니다.
+사용자가 캐시 삭제를 요청한 경우에만 `clear`를 실행합니다. 프로필은 유지합니다.
+
+```sh
+python scripts/movies.py --cache status
+python scripts/movies.py --cache clear
+```
+
 ## 5. 추천 결과 작성하기
 
 외부에서 조회한 줄거리와 링크는 검색 자료로만 사용합니다.

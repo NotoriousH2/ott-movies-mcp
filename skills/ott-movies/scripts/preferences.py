@@ -1,12 +1,12 @@
 """Optional local settings shared by the CLI and the local MCP server."""
 import json
-import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock
 from typing import Any, Literal
 
 from catalog import key, GENRES, SERVICES
+from catalog_cache import directory
 
 ALIASES = {key(alias): code for code, (name, _, *aliases) in SERVICES.items()
            for alias in [code, name, *aliases]}
@@ -14,10 +14,6 @@ GENRE_NAMES = {key(s): name for code, name in GENRES.items() for s in (code, nam
 GENRE_NAMES.update({"애니": "애니메이션", "스릴": "스릴러", "멜로": "로맨스",
                     "호러": "공포", "다큐": "다큐멘터리", "코메디": "코미디"})
 LOCK = Lock()
-
-
-def directory():
-    return Path(os.environ.get("OTT_MOVIES_HOME") or Path.home() / ".ott-movies")
 
 
 def normalize(field, values):

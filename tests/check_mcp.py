@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 async def main(home):
     params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "server.py")],
-                                   env={"OTT_MOVIES_HOME": home})
+                                   env={"OTT_MOVIES_HOME": home, "OTT_MOVIES_CACHE": "1"})
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
         tools = await session.list_tools()
@@ -36,6 +36,7 @@ async def main(home):
 
         assert (await find())["status"] == "ask_subscriptions"
         assert (await call("movie_details", title=" "))["status"] == "invalid_filter"
+        assert (await call("movie_cache"))["entries"] == 0
         assert (await find(subscriptions=["티빙"], max_minutes=0))["status"] == "invalid_filter"
         print("MCP initialization, tool schemas, prompt, subscription question and validation OK")
         if "--live" not in sys.argv:
@@ -43,6 +44,9 @@ async def main(home):
         info = (await call("movie_details", title="기생충", year=2019))["movies"][0]
         assert info["year"] == 2019 and info["directors"] and info["cast"]
         print(info["title"], info["directors"], info["cast"][0], info["certification_kr"])
+        assert (await call("movie_cache"))["entries"] == 1
+        assert (await call("movie_details", title="기생충", year=2019))["movies"][0] == info
+        assert (await call("movie_cache", action="clear"))["entries"] == 0
         batch = await call("check_availability_batch", titles=["기생충", "올드보이", "기생충"],
                            subscriptions=["티빙", "왓챠", "넷플릭스"])
         assert batch["results"][0]["movies"] and batch["results"][0] == batch["results"][2]
