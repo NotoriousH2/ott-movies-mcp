@@ -18,7 +18,7 @@ For a new region, review catalog country and language, release dates, time zone,
 
 ## Verification
 
-Run from the repository root. Use a virtual environment for the MCP dependency.
+Run from the repository root. Create a virtual environment with `python -m venv .venv` and activate it before running the commands below. Use `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in PowerShell.
 
 ```sh
 python -S skills/ott-movies/scripts/movies.py
