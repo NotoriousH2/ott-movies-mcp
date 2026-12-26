@@ -106,7 +106,7 @@ def shown_key(value):
     return film_key(value)
 
 
-def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, window=None):
+def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, window=None, preferred=frozenset()):
     chosen = {}
     query = key(title)
     for film in films:
@@ -142,7 +142,7 @@ def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year
 
     def rank(film):
         score = {"exact": 3, "partial": 2, "similar": 1}.get(film.get("match"), 0)
-        return (score, len(genres.intersection(film["genres"])),
+        return (score, len(preferred.intersection(film["genres"])), len(genres.intersection(film["genres"])),
                 film["imdb"] or 0)
     ordered = sorted(chosen.values(), key=rank, reverse=True)
     if window:
@@ -167,7 +167,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 use_profile: bool = False, window: Literal["new", "ending"] | None = None,
                 days: int = 7, page: int = 1,
                 director: str = "", actor: str = "", compact: bool = False,
-                offset: int = 0, shown: list[str] | None = None) -> dict[str, Any]:
+                offset: int = 0, shown: list[str] | None = None,
+                prefer_genres: list[str] | None = None, exclude_more: list[str] | None = None) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     분위기 요청은 에이전트가 해석하고 후보를 check_availability_batch로 확인합니다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
@@ -179,6 +180,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     use_profile은 저장된 구독과 추천 조건을 적용합니다. 제목 검색에는 구독만 사용합니다.
     compact=true는 줄거리와 대체 제목 등을 생략합니다. 후보를 많이 비교할 때 사용합니다.
     director와 actor는 감독과 배우 이름입니다. 크레딧의 영문 이름을 권장합니다. 둘 다 지정하면 교집합입니다.
+    exclude_more는 기존 제외 목록에 추가할 장르입니다. avoid_genres는 저장한 목록을 대체합니다.
+    prefer_genres는 이번 검색에서 우선할 장르입니다. 일치하지 않는 후보도 남기고 프로필은 그대로 둡니다.
     shown은 이번 대화에 이미 제시한 영화의 shown_key 목록입니다. 목록 변경 시 offset은 0부터 시작합니다.
     같은 조건이면 next_offset을 offset에 넣고 같은 page에서 계속합니다.
     next_offset이 없으면 next_page로 이동하며 offset은 0으로 되돌립니다.
@@ -202,12 +205,13 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     codes = list(dict.fromkeys(ALIASES[key(s)] for s in subscriptions))
     if "nfa" in codes and "nfx" in codes:
         codes.remove("nfx")
-    genres, avoid_genres = genres or [], avoid_genres or []
-    unsupported = [s for s in genres + avoid_genres if key(s) not in GENRE_NAMES]
+    genres, avoid_genres = genres or [], (avoid_genres or []) + (exclude_more or [])
+    unsupported = [s for s in genres + avoid_genres + (prefer_genres or []) if key(s) not in GENRE_NAMES]
     if unsupported:
         return dict(status="invalid_filter", unknown=unsupported, genres=list(GENRES.values()))
     wanted = {GENRE_NAMES[key(s)] for s in genres}
     avoid = {GENRE_NAMES[key(s)] for s in avoid_genres}
+    preferred = {GENRE_NAMES[key(s)] for s in prefer_genres or []}
     title = title.strip()
     if (window not in (None, "new", "ending") or not 1 <= days <= 14):
         return dict(status="invalid_filter", message="조회 기간은 오늘을 포함해 1일부터 14일까지입니다.")
@@ -221,7 +225,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         return dict(status="invalid_filter", message="후보 페이지는 1~50입니다. 작품 번호를 직접 지정하면 첫 페이지만 지원합니다.")
     if (not 1 <= limit <= 15 or (max_minutes is not None and max_minutes < 1)
             or any(y is not None and not 1800 <= y <= 2200 for y in (min_year, max_year))
-            or (min_year and max_year and min_year > max_year) or wanted & avoid
+            or (min_year and max_year and min_year > max_year) or (wanted | preferred) & avoid
             or len(title) > 160 or (title and not key(title))
             or len(kinolights_ids or []) > 12 or any(n <= 0 for n in kinolights_ids or [])):
         return dict(status="invalid_filter", message="검색어, 장르 중복, 상영시간, 연도 범위, 결과 수 또는 작품 번호를 확인하세요.")
@@ -315,7 +319,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     excluded = {film_key(s) for s in watched or []}
     excluded.update(shown_key(s) for s in shown or [])
     ranked = select(films, title, wanted, avoid, excluded,
-                    max_minutes, min_year, max_year, window)
+                    max_minutes, min_year, max_year, window, preferred)
     result = ranked[offset:offset + limit]
     for film in result:
         film["shown_key"] = f"{film['title']} ({film['year'] or '?'})"
@@ -343,7 +347,8 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                              genres: list[str] | None = None, avoid_genres: list[str] | None = None,
                              watched: list[str] | None = None, max_minutes: int | None = None,
                              min_year: int | None = None, max_year: int | None = None,
-                             director: str = "", actor: str = "", shown: list[str] | None = None) -> dict[str, Any]:
+                             director: str = "", actor: str = "", shown: list[str] | None = None,
+                      exclude_more: list[str] | None = None) -> dict[str, Any]:
     """영화 1~12편을 입력 순서대로 확인합니다. compact=true는 줄거리를 생략합니다.
     추천 후보는 recommendation=true로 확인합니다. use_profile도 켜면 저장한 추천 조건을 적용합니다.
     """
@@ -366,7 +371,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                                kinolights_ids=kinolights_ids, compact=compact,
                                genres=genres, avoid_genres=avoid_genres, watched=watched,
                                max_minutes=max_minutes, min_year=min_year, max_year=max_year,
-                               director=director, actor=actor, shown=shown)
+                               director=director, actor=actor, shown=shown, exclude_more=exclude_more)
         if "movies" in response:
             response.pop("next_offset", None)
             response["movies"] = [m for m in response["movies"]
@@ -398,7 +403,8 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
                       genres: list[str] | None = None, avoid_genres: list[str] | None = None,
                       watched: list[str] | None = None, max_minutes: int | None = None,
                       min_year: int | None = None, max_year: int | None = None,
-                      director: str = "", actor: str = "", shown: list[str] | None = None) -> dict[str, Any]:
+                      director: str = "", actor: str = "", shown: list[str] | None = None,
+                      exclude_more: list[str] | None = None) -> dict[str, Any]:
     """추천을 마치면 에이전트가 검색에서 고른 1~6편을 titles에 넣습니다. 사용자에게 제목을 묻지 않습니다.
     heading은 선택 사항입니다. 구독을 다시 확인해 로컬 HTML로 저장하고 포스터는 열 때 외부에서 읽습니다.
     reasons에는 제목 순서대로 추천 이유를 입력합니다. 동명 작품이면 years에 각 작품의 연도를 입력합니다.
@@ -425,7 +431,7 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
     batch = check_availability_batch(titles, subscriptions, kinolights_ids, use_profile,
                                      recommendation=True, genres=genres, avoid_genres=avoid_genres, watched=watched,
                                      max_minutes=max_minutes, min_year=min_year, max_year=max_year,
-                                     director=director, actor=actor, shown=shown)
+                                     director=director, actor=actor, shown=shown, exclude_more=exclude_more)
     if "results" not in batch:
         return batch
     entries, skipped, warnings, seen = [], [], [], set()
@@ -492,6 +498,8 @@ if __name__ == "__main__":
     p.add_argument("--compact", action="store_true")
     p.add_argument("--director", default="")
     p.add_argument("--actor", default="")
+    p.add_argument("--exclude-more", nargs="+")
+    p.add_argument("--prefer-genres", nargs="+")
     p.add_argument("--shown", nargs="+")
     p.add_argument("--offset", type=int, default=0)
     p.add_argument("--page", type=int, default=1)
@@ -506,7 +514,7 @@ if __name__ == "__main__":
         sys.exit(0)
     cards = args.pop("cards")
     card_args = {k: v for k in ("years", "reasons", "heading") if (v := args.pop(k)) is not None}
-    filters = {"genres", "avoid_genres", "max_minutes", "min_year", "max_year", "watched", "director", "actor", "shown"}
+    filters = {"genres", "avoid_genres", "max_minutes", "min_year", "max_year", "watched", "director", "actor", "shown", "exclude_more"}
     recommendation = args.pop("recommendation")
     if recommendation and not args["titles"]:
         p.error("--recommendation에는 --titles가 필요합니다.")
@@ -528,6 +536,8 @@ if __name__ == "__main__":
     if year is not None:
         p.error("--year는 --details와 함께 사용하세요.")
     action = args.pop("profile")
+    if (titles or action) and args["prefer_genres"]:
+        p.error("--prefer-genres는 추천 검색에서만 사용하세요.")
     if action and (args["director"] or args["actor"]):
         p.error("인물 조건은 영화 검색에서만 사용하세요.")
     if (titles or action) and args["offset"]:
@@ -541,7 +551,7 @@ if __name__ == "__main__":
     if not action and (liked or disliked or confirm):
         p.error("저장 작업에는 --profile을 지정하세요.")
     if action:
-        if args["shown"] or args["compact"] or args["use_profile"] or args["kinolights_ids"] or args["limit"] != 5 or any(
+        if args["exclude_more"] or args["shown"] or args["compact"] or args["use_profile"] or args["kinolights_ids"] or args["limit"] != 5 or any(
                 args[k] is not None for k in ("min_year", "max_year")):
             p.error("프로필 작업에 검색 전용 조건을 사용할 수 없습니다.")
         fields = {k: args[k] for k in ("subscriptions", "genres", "avoid_genres", "watched", "max_minutes")}
