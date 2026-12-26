@@ -20,6 +20,7 @@ async def main(home):
         names = {t.name for t in tools.tools}
         assert {"movie_options", "find_movies", "check_availability_batch", "create_movie_page"} <= names
         fields = {t.name: set(t.inputSchema["properties"]) for t in tools.tools}
+        assert all("shown" in fields[k] for k in ("find_movies", "check_availability_batch", "create_movie_page"))
         assert {"page", "offset", "watched"} <= fields["find_movies"]
         assert {"recommendation", "use_profile"} <= fields["check_availability_batch"]
         assert {"watched", "max_minutes", "avoid_genres"} <= fields["create_movie_page"]

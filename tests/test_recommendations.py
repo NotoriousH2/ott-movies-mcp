@@ -42,6 +42,28 @@ CASES = [
 
 
 class RecommendationCases(unittest.TestCase):
+    @patch("movies.justwatch", return_value=CATALOG)
+    def test_other_three_are_session_only(self, lookup):
+        with TemporaryDirectory() as home, patch.dict(os.environ, OTT_MOVIES_HOME=home):
+            first = find_movies(["티빙"], limit=3)["movies"]
+            shown = [m["shown_key"] for m in first]
+            later = find_movies(["티빙"], shown=shown, limit=3)["movies"]
+            self.assertEqual(len(later), 3)
+            self.assertFalse(any(m in first for m in later))
+            self.assertIn(("기억의 방", 2020), [(m["title"], m["year"]) for m in later])
+            self.assertEqual(find_movies(["티빙"], limit=3)["movies"], first)
+            self.assertFalse((Path(home) / "preferences.json").exists())
+            page = create_movie_page(["기억의 방"], ["티빙"], years=[2000], shown=shown)
+            self.assertEqual(page["status"], "no_match")
+
+    @patch("movies.justwatch", return_value=[film("달", None, 90, [], 9), film("달", 2020, 90, [], 7)])
+    def test_unknown_year(self, lookup):
+        first = find_movies(["티빙"], limit=1, compact=True)["movies"][0]
+        self.assertEqual(first["shown_key"], "달 (?)")
+        for seen in (first["shown_key"], "달 (None)"):
+            rest = find_movies(["티빙"], shown=[seen])["movies"]
+            self.assertEqual([f["year"] for f in rest], [2020])
+
     @patch("catalog.fetch", side_effect=AssertionError("external lookup"))
     @patch("movies.justwatch", return_value=CATALOG)
     def test_constraints_and_order(self, lookup, network):

@@ -98,6 +98,20 @@ MCP 도구 `find_movies`의 `subscriptions`에 서비스 이름을 배열로 전
 python scripts/movies.py --subscriptions 티빙 왓챠 --director 봉준호 --actor 송강호
 ```
 
+## 다른 영화로 이어가기
+
+“다른 세 편”을 요청하면 실제로 소개한 영화의 `shown_key`만 모읍니다.
+연도 미상은 `제목 (?)`로 표시합니다. 제목만 전달하면 동명 작품도 제외합니다.
+검색, 일괄 추천, 카드 생성에 같은 `shown` 목록을 전달합니다. 새로 고른 영화는 답변한 뒤에 추가합니다.
+`shown`을 바꾸면 기존 조건을 유지하고 현재 페이지의 `offset`을 0으로 되돌립니다.
+
+```sh
+python scripts/movies.py --subscriptions 티빙 --shown "듄 (1984)" "기생충 (2019)" --limit 3
+```
+
+소개한 영화는 시청 기록에 저장하지 않습니다. “두 번째”는 직전 답변의 순서로 해석합니다.
+앞서 본 목록을 다시 보여 달라고 하면 해당 작품을 제외하지 않습니다.
+
 ## 후보 더 보기
 
 같은 조건에서 `next_offset`이 있으면 현재 페이지의 `offset`에 전달합니다. 예를 들어 `--offset 3`입니다.
