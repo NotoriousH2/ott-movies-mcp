@@ -75,6 +75,16 @@ class CardTests(unittest.TestCase):
         self.assertEqual(out["skipped"][0]["years"], [1999, 2020])
         self.assertNotIn("path", out)
 
+    @patch("movies.justwatch", return_value=[sample(2001), sample(2020)])
+    def test_card_numbers_after_missing_first_candidate(self, lookup):
+        result = create_movie_page(["별", "달", "달"], ["티빙"], years=[1998, 2001, 2020])
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["cards"], [dict(number=1, title="달", year=2001),
+                                            dict(number=2, title="달", year=2020)])
+        html = Path(result["path"]).read_text("utf8")
+        self.assertIn("<strong>02</strong>", html)
+        self.assertNotIn("<strong>03</strong>", html)
+
     def test_cli_question(self):
         script = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts/movies.py"
         out = subprocess.check_output([sys.executable, "-S", str(script)])
