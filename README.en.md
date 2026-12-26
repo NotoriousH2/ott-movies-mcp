@@ -91,7 +91,7 @@ The agent chose Eternal Sunshine for its focus on a couple's shared memories.
 You can also choose in the browser. Each new list opens as a separate local file.
 Select **비교** on two cards, then **두 편 비교** to compare them.
 **이 영화로 결정** shows just the chosen film. The page keeps this choice in memory
-until you reload it. The choice stays in the browser.
+until you switch services or reload the page. The choice stays in the browser.
 
 <img width="100%" alt="Two rounds of recommendations, comparison and a final pick" src="docs/assets/demo.gif">
 
