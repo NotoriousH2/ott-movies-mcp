@@ -42,6 +42,42 @@ def dated_movies(films, window, start, end):
             yield dict(film, dates=matches, streaming={s: film["streaming"][s] for s in matches})
 
 
+PERSON_NAMES = {
+    "봉준호": "Bong Joon-ho", "박찬욱": "Park Chan-wook", "이창동": "Lee Chang-dong",
+    "김지운": "Kim Jee-woon", "최동훈": "Choi Dong-hoon", "나홍진": "Na Hong-jin",
+    "송강호": "Song Kang-ho", "전도연": "Jeon Do-yeon", "이병헌": "Lee Byung-hun",
+    "김혜수": "Kim Hye-soo", "최민식": "Choi Min-sik", "황정민": "Hwang Jung-min",
+    "마동석": "Ma Dong-seok", "배두나": "Bae Doona", "김태리": "Kim Tae-ri",
+    "크리스토퍼놀란": "Christopher Nolan", "드니빌뇌브": "Denis Villeneuve",
+    "미야자키하야오": "Hayao Miyazaki", "신카이마코토": "Makoto Shinkai",
+    "톰크루즈": "Tom Cruise", "톰행크스": "Tom Hanks", "티모시샬라메": "Timothée Chalamet",
+}
+
+
+def credited(film, people):
+    if "credits" in film:
+        credits = film.pop("credits")
+    else:
+        details = movie_details(film["title"], film["year"])
+        if details["status"] == "unavailable":
+            raise ValueError("Missing credits")
+        matches = details.get("movies", [])
+        if len(matches) != 1 or not film["year"]:
+            return
+        info = matches[0]
+        credits = [dict(name=n, role="DIRECTOR") for n in info["directors"]]
+        credits.extend(dict(name=p["name"], role="ACTOR") for p in info["cast"])
+    matched = {}
+    for role, name in people.items():
+        for person in credits:
+            if person["role"] == role and key(name) == key(person["name"]):
+                matched[role.lower()] = person["name"]
+                break
+        else:
+            return
+    return dict(film, matched_people=matched)
+
+
 def titles_of(film):
     return {key(film[k]) for k in ("title", "original_title", "english_title") if film.get(k)}
 
@@ -112,7 +148,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 min_year: int | None = None, max_year: int | None = None,
                 limit: int = 5, kinolights_ids: list[int] | None = None,
                 use_profile: bool = False, window: Literal["new", "ending"] | None = None,
-                days: int = 7, page: int = 1) -> dict[str, Any]:
+                days: int = 7, page: int = 1,
+                director: str = "", actor: str = "") -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
     subscriptions는 서비스 이름 배열. genres는 하나 이상 일치, avoid_genres와 watched(제목)는 제외.
@@ -120,6 +157,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     순위 외에는 웹 검색으로 확인한 kinolights.com/season/숫자의 숫자를 kinolights_ids에 전달(최대 12개).
     status=unavailable은 조회 실패, partial은 일부 실패. warnings를 확인해 제공 여부를 단정하지 않는다.
     use_profile은 저장된 구독과 추천 조건을 적용합니다. 제목 검색에는 구독만 사용합니다.
+    director와 actor는 감독과 배우 이름입니다. 크레딧의 영문 이름을 권장합니다. 둘 다 지정하면 교집합입니다.
     page는 60편 단위 후보 페이지입니다. next_page가 있으면 같은 조건으로 다음 후보를 요청할 수 있습니다.
     window는 신규 등록(new) 또는 종료 예정(ending)입니다. days는 오늘을 포함한 1~14일입니다.
     """
@@ -155,6 +193,10 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     title = title.strip()
     if (window not in (None, "new", "ending") or not 1 <= days <= 14):
         return dict(status="invalid_filter", message="조회 기간은 오늘을 포함해 1일부터 14일까지입니다.")
+    if any(n and (not key(n) or len(n) > 100) for n in (director, actor)):
+        return dict(status="invalid_filter", message="감독과 배우 이름을 확인하세요.")
+    people = {role: PERSON_NAMES.get(key(n), n.strip()) for role, n in
+              (("DIRECTOR", director), ("ACTOR", actor)) if n}
     if not 1 <= page <= 50 or (page > 1 and codes == ["cou"]):
         return dict(status="invalid_filter", message="후보 페이지는 1~50입니다. 쿠팡플레이는 첫 페이지만 지원합니다.")
     if (not 1 <= limit <= 15 or (max_minutes is not None and max_minutes < 1)
@@ -170,9 +212,13 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     start, end = (now - span, now) if window == "new" else (now, now + span)
     incomplete = False
     other = [c for c in codes if c != "cou"]
-    params = (other, title, wanted, max_minutes, min_year, max_year)
+    query = title or next(iter(people.values()), "")
+    params = (other, query, wanted, max_minutes, min_year, max_year)
     more = False
     paging = {"page": page} if page > 1 else {}
+
+    if people:
+        paging["people"] = True
 
     def collect(rows):
         nonlocal more
@@ -199,7 +245,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
             collect(justwatch(*params, **paging, **({"ending": True} if window else {})))
         except CATALOG_ERRORS:
             failed.append("JustWatch")
-    if other and not films and not failed and not window and page == 1 and len(key(title)) >= 4:
+    if other and not films and not failed and not window and not people and page == 1 and len(key(title)) >= 4:
         try:
             prefix = key(title)[:max(3, len(key(title)) // 2)]
             films.extend(justwatch(other, prefix, *params[2:]))
@@ -216,6 +262,20 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         warnings.append("쿠팡플레이는 첫 페이지에서만 조회합니다.")
     if failed:
         warnings.append(", ".join(failed) + " 조회 실패. 해당 서비스에서 시청 불가하다는 뜻은 아닙니다.")
+    if people:
+        verified = []
+        for film in films:
+            try:
+                match = credited(dict(film), people)
+                if match:
+                    verified.append(match)
+            except CATALOG_ERRORS:
+                incomplete = True
+        films = verified
+        if incomplete:
+            warnings.append("일부 후보의 크레딧 또는 목록을 확인할 수 없습니다.")
+        if any(any("가" <= c <= "힣" for c in n) for n in people.values()):
+            warnings.append("결과가 부족하면 크레딧의 영문 이름으로 다시 조회하세요.")
     period = {}
     if window:
         period = dict(window=window, start=start.isoformat(), end=end.isoformat())
@@ -293,6 +353,8 @@ if __name__ == "__main__":
         p.add_argument("--" + arg, nargs="+")
     for arg in ("max-minutes", "min-year", "max-year"):
         p.add_argument("--" + arg, type=int)
+    p.add_argument("--director", default="")
+    p.add_argument("--actor", default="")
     p.add_argument("--page", type=int, default=1)
     p.add_argument("--limit", type=int, default=5)
     p.add_argument("--kinolights-ids", type=int, nargs="+")
@@ -313,6 +375,8 @@ if __name__ == "__main__":
     if year is not None:
         p.error("--year는 --details와 함께 사용하세요.")
     action = args.pop("profile")
+    if (titles or action) and (args["director"] or args["actor"]):
+        p.error("인물 조건은 영화 검색에서만 사용하세요.")
     if (titles or action) and args["page"] != 1:
         p.error("--page는 영화 검색에서만 사용하세요.")
     if (titles or action) and (args["window"] or args["days"] != 7):

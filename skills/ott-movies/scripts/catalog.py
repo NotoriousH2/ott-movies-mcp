@@ -98,7 +98,7 @@ class Page(list):
         self.has_next = has_next
 
 
-def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None, ending=False, page=1):
+def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None, ending=False, page=1, people=False):
     where = {"objectTypes": ["MOVIE"], "packages": sorted(codes), "monetizationTypes": ["FLATRATE"]}
     if title:
         where["searchQuery"] = title
@@ -109,6 +109,8 @@ def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None
     if min_year or max_year:
         where["releaseYear"] = {"min": min_year, "max": max_year}
     query = NEW_QUERY if day else ENDING_QUERY if ending else QUERY
+    if people:
+        query = query.replace("title originalTitle", "credits { name role } title originalTitle")
     variables = {"where": where, "count": 60, "skip": 60 * (page - 1)}
     if day:
         variables["day"] = day
@@ -149,6 +151,9 @@ def _offers(body, codes, day, ending):
         movies.append(movie(info["title"], info.get("originalTitle"), info.get("originalReleaseYear"),
                             info.get("runtime"), tags, info.get("shortDescription"),
                             (info.get("scoring") or {}).get("imdbScore"), links, "https://www.justwatch.com" + path))
+        if "credits" in info:
+            movies[-1]["credits"] = [dict(name=p["name"], role=p["role"])
+                                      for p in info["credits"] or [] if p and p.get("name")]
         movies[-1]["english_title"] = (node.get("english") or {}).get("title")
         if day or ending:
             movies[-1]["offer_dates"] = dates
