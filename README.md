@@ -28,7 +28,8 @@ API 키나 OTT 계정 로그인 없이 사용합니다.
 https://github.com/NotoriousH2/ott-movies-mcp/tree/main/skills/ott-movies
 이 폴더의 ott-movies 스킬만 현재 에이전트에 설치해 줘.
 MCP 서버를 설치하거나 MCP 설정을 변경하지 마.
-SKILL.md와 scripts 폴더가 있는지 확인하고 설치 경로를 알려 준 뒤 멈춰 줘.
+기존 설치본이 있으면 원본과 비교해 줘. 다르면 경로와 차이를 알려 주고 교체 전에 물어봐 줘.
+폴더 전체를 설치하고 경로와 버전을 알려 준 뒤 멈춰 줘.
 ```
 
 #### B. 스킬과 MCP 서버 함께 설치
@@ -38,7 +39,7 @@ SKILL.md와 scripts 폴더가 있는지 확인하고 설치 경로를 알려 준
 ```text
 https://github.com/NotoriousH2/ott-movies-mcp/blob/main/docs/setup.md
 가이드의 1단계에 따라 ott-movies 스킬을 설치하고 로컬 MCP 서버도 등록해 줘.
-이미 설치된 항목은 그대로 사용해 줘.
+기존 스킬과 서버를 원본과 비교해 줘. 다르면 경로와 차이를 알려 주고 교체 전에 물어봐 줘.
 스킬 설치 경로와 MCP 서버 등록 상태를 알려 준 뒤 멈춰 줘.
 ```
 
@@ -51,7 +52,7 @@ https://github.com/NotoriousH2/ott-movies-mcp/blob/main/docs/setup.md
 #### A. 스킬 테스트
 
 ```text
-ott-movies 스킬의 scripts/movies.py를 인자 없이 실행하고 구독 질문을 보여 줘.
+ott-movies 스킬의 scripts/movies.py를 인자 없이 실행하고 version과 구독 질문을 보여 줘.
 ```
 
 구독 중인 OTT를 묻는 질문이 표시되면 [사용 예시](#사용-예시)로 영화를 검색해 보세요.
@@ -60,7 +61,7 @@ ott-movies 스킬의 scripts/movies.py를 인자 없이 실행하고 구독 질�
 
 ```text
 ott-movies MCP 서버의 find_movies 도구를 빈 인자 {}로 호출해 줘.
-반환된 status와 question을 보여 줘.
+반환된 version과 status, question을 보여 줘.
 도구를 호출할 수 없으면 다른 방법으로 검색하지 말고 오류를 알려 줘.
 ```
 
