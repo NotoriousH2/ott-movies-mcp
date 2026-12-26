@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 import json
 import re
+from typing import Any
 from time import monotonic
 from unicodedata import normalize
 from urllib.parse import urlsplit
@@ -136,6 +137,65 @@ def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None
         if day or ending:
             movies[-1]["offer_dates"] = dates
     return movies
+
+
+DETAILS_QUERY = """
+query MovieDetails($where: TitleFilter!) {
+  popularTitles(country: KR, filter: $where, first: 12, sortBy: POPULAR) {
+    edges { node { ... on Movie {
+      objectType
+      content(country: KR, language: ko) {
+        title originalTitle originalReleaseYear originalReleaseDate runtime fullPath
+        productionCountries ageCertification genres { shortName } scoring { imdbScore }
+        externalIds { imdbId tmdbId }
+        credits { name role characterName }
+      }
+    } } }
+  }
+}
+"""
+
+
+def movie_details(title: str, year: int | None = None) -> dict[str, Any]:
+    """영화의 한국어 제목 또는 원제로 감독, 출연진과 관람 등급을 확인합니다. 동명 작품은 year로 구분합니다."""
+    if not key(title) or len(title) > 160 or (year is not None and not 1800 <= year <= 2200):
+        return dict(status="invalid_filter", message="제목과 개봉연도를 확인하세요.")
+    where = {"objectTypes": ["MOVIE"], "searchQuery": title.strip()}
+    if year:
+        where["releaseYear"] = {"min": year, "max": year}
+    body = json.dumps({"query": DETAILS_QUERY, "variables": {"where": where}}).encode()
+    matches = []
+    try:
+        result = json.loads(fetch("https://apis.justwatch.com/graphql", body))
+        if result.get("errors"):
+            raise ValueError
+        for edge in result["data"]["popularTitles"]["edges"]:
+            node = edge["node"]
+            if node.get("objectType") != "MOVIE":
+                continue
+            info = node["content"]
+            names = [key(info.get(k) or "") for k in ("title", "originalTitle")]
+            if key(title) not in names or (year and info.get("originalReleaseYear") != year):
+                continue
+            path = info.get("fullPath") or ""
+            if not path.startswith("/kr/"):
+                continue
+            people = [p for p in info.get("credits") or [] if p and p.get("name")]
+            directors = [p["name"] for p in people if p["role"] == "DIRECTOR"]
+            cast = [dict(name=p["name"], character=p.get("characterName"))
+                    for p in people if p["role"] == "ACTOR"]
+            matches.append(dict(
+                title=info["title"], original_title=info.get("originalTitle"),
+                year=info.get("originalReleaseYear"), original_release=info.get("originalReleaseDate"),
+                minutes=info.get("runtime"), countries=info.get("productionCountries") or [],
+                certification_kr=info.get("ageCertification") or None,
+                genres=[GENRES.get(g["shortName"], g["shortName"]) for g in info.get("genres") or []],
+                imdb=(info.get("scoring") or {}).get("imdbScore"), ids=info.get("externalIds") or {},
+                directors=list(dict.fromkeys(directors)), cast=cast[:10],
+                source="https://www.justwatch.com" + path))
+    except CATALOG_ERRORS:
+        return dict(status="unavailable", movies=[], message="JustWatch 상세 정보를 확인할 수 없습니다.")
+    return dict(status="ok" if matches else "no_match", movies=matches, checked=today(), region="KR")
 
 
 # Public ranking and film pages contain records for both series and movies.

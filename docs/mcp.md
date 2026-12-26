@@ -199,3 +199,26 @@ python skills/ott-movies/scripts/movies.py --subscriptions 넷플릭스 --window
 JustWatch의 신규 목록은 하루 최대 60편, 종료 예정 목록은 한 번에 최대 60편을 조회합니다.
 신규 날짜는 구독 상품이 목록에 등록된 날짜로 실제 서비스 최초 공개일과 다를 수 있습니다.
 쿠팡플레이는 키노라이츠 상세 페이지에서 시작일 또는 종료일이 확인된 작품만 표시합니다.
+
+## 10. 영화 상세 정보 조회하기
+
+`movie_details`에 한국어 제목이나 원제를 전달합니다.
+특정 연도에 개봉한 영화는 `year`를 함께 지정합니다.
+
+```json
+{"title":"기생충","year":2019}
+```
+
+```sh
+python skills/ott-movies/scripts/movies.py --details 기생충 --year 2019
+```
+
+| 항목 | 내용 |
+| --- | --- |
+| `directors`, `cast` | 감독과 주요 출연진 최대 10명의 이름 및 배역 |
+| `certification_kr` | 한국 관람 등급. 자료가 없으면 null |
+| `original_release`, `countries` | 최초 개봉일과 제작 국가 코드 |
+| `source`, `ids` | JustWatch 출처와 외부 영화 식별자 |
+
+구독 정보 없이 JustWatch 한국 검색 결과 최대 12편에서 제목이 일치하는 영화를 찾습니다.
+구독으로 시청할 수 있는지는 `find_movies`에서 확인합니다.
