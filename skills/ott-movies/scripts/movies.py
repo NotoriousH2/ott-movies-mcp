@@ -99,7 +99,7 @@ def re_digits(s):
     return "".join(c for c in s if c.isdigit())
 
 
-def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, limit, window=None):
+def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, window=None):
     chosen = {}
     query = key(title)
     for film in films:
@@ -141,7 +141,7 @@ def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year
     if window:
         nearest = max if window == "new" else min
         ordered.sort(key=lambda m: nearest(m["dates"].values()), reverse=window == "new")
-    return ordered[:limit]
+    return ordered
 
 
 def recommendation_filters(profile, genres, avoid_genres, max_minutes, watched):
@@ -300,7 +300,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         warnings.append("날짜가 확인된 구독 상품만 표시합니다. 제공처의 전체 목록과 다를 수 있습니다.")
         films = dated_movies(films, window, start, end)
     ranked = select(films, title, wanted, avoid, {film_key(s) for s in watched or []},
-                    max_minutes, min_year, max_year, None, window)
+                    max_minutes, min_year, max_year, window)
     result = ranked[offset:offset + limit]
     next_offset = offset + limit if offset + limit < len(ranked) else None
     if compact:
@@ -311,6 +311,9 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     if failed:
         sources_requested = 2 if other and "cou" in codes else 1
         status = "unavailable" if len(failed) == sources_requested else "partial"
+    if status == "partial":
+        next_offset = None
+        warnings.append("일부 조회에 실패해 순서가 바뀔 수 있습니다. 같은 페이지를 처음부터 다시 확인하세요.")
     return dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
                 page=page, next_offset=next_offset, next_page=page + 1 if more and page < 50 and not kinolights_ids else None,
                 warnings=warnings, movies=result, **period)

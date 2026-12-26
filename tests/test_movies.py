@@ -73,6 +73,13 @@ class Movies(unittest.TestCase):
         fetch.return_value = catalog.Page(rows, True)
         self.assertEqual(find_movies(["티빙"], limit=3, offset=57)["next_page"], 2)
 
+    @patch("movies.coupang", side_effect=TimeoutError)
+    @patch("movies.justwatch", return_value=[film("달"), film("별")])
+    def test_partial_does_not_resume_unstable_ranking(self, lookup, kino):
+        out = find_movies(["티빙", "쿠플"], limit=1)
+        self.assertEqual(out["status"], "partial")
+        self.assertIsNone(out["next_offset"])
+
     @patch("movies.justwatch", return_value=[])
     def test_aliases_and_plan(self, lookup):
         result = find_movies(["Netflix", "넷플릭스 광고형", "티빙", "TVING", "Apple TV+", "프라임비디오"])
