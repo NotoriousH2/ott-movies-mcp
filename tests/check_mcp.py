@@ -37,6 +37,9 @@ async def main(home):
         assert schemas["check_availability_batch"]["required"] == ["titles"]
         assert schemas["find_movies"]["properties"]["window"]["anyOf"][0]["enum"] == ["new", "ending"]
         assert schemas["movie_preferences"]["properties"]["confirm"]["default"] is False
+        descriptions = {t.name: t.description for t in tools.tools}
+        assert "next_lookup" in init.instructions and "partial" in init.instructions
+        assert "exclude_more" in descriptions["find_movies"] and "avoid_genres" in descriptions["find_movies"]
         fields = {t.name: set(t.inputSchema["properties"]) for t in tools.tools}
         assert all("shown" in fields[k] for k in ("find_movies", "check_availability_batch", "create_movie_page"))
         assert {"page", "offset", "watched", "prefer_genres", "exclude_more"} <= fields["find_movies"]
