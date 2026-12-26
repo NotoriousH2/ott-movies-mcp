@@ -254,7 +254,10 @@ python skills/ott-movies/scripts/movies.py --details 기생충 --year 2019
 `no_match`의 `candidates`에는 원제와 연도가 일치하거나 개봉연도가 1년 이내로 차이 나는 후보가 들어갑니다.
 `candidate_basis`는 각각 `original_title`과 `release_year`입니다.
 제목과 감독, 제작 국가를 대조하고 판별이 어려우면 사용자에게 확인합니다.
-일괄 조회에서 `next_lookup`이 있으면 기존 검색 조건에 해당 `title`과 `page`를 추가해 `find_movies`로 이어갑니다.
+원제 조회 중 실패해 연도가 가까운 후보만 남으면 `partial`과 경고를 반환합니다.
+
+일괄 조회의 각 결과에 `next_lookup`이 있으면 기존 조건에서 `titles`와 `page`만 바꿔 같은 도구를 호출합니다.
+2페이지부터는 한 번에 한 제목만 조회합니다. 일부 실패한 제목은 현재 페이지에서 한 번 더 확인합니다.
 구독으로 시청할 수 있는지는 `find_movies`에서 확인합니다.
 
 ### 공용 PC에서 검색하기

@@ -38,7 +38,22 @@ class BatchTests(unittest.TestCase):
     def test_continue_one_title(self, lookup):
         lookup.return_value = dict(status="no_match", movies=[], next_page=2, warnings=[])
         row = batch(["달"], ["티빙"])["results"][0]
-        self.assertEqual(row["next_lookup"], {"title": "달", "page": 2})
+        self.assertEqual(row["next_lookup"], {"titles": ["달"], "page": 2})
+        lookup.return_value = dict(status="partial", movies=[], next_page=2, warnings=["조회 실패"])
+        self.assertNotIn("next_lookup", batch(["달"], ["티빙"])["results"][0])
+        self.assertEqual(batch(["달", "별"], ["티빙"], page=2)["status"], "invalid_filter")
+
+    @patch("movies.movie_preferences", return_value=dict(profile=dict(subscriptions=["티빙"], watched=["달"])))
+    @patch("movies.justwatch")
+    def test_followup_keeps_watched_filter(self, lookup, prefs):
+        from catalog import Page
+        item = movie("달", None, 2020, 90, [], "", 7, {"tvk": None}, "source")
+        lookup.side_effect = [Page([], True), Page([item], False)]
+        opts = dict(use_profile=True, recommendation=True)
+        row = batch(["달"], **opts)["results"][0]
+        second = batch(**row["next_lookup"], **opts)["results"][0]
+        self.assertEqual(second["page"], 2)
+        self.assertEqual(second["movies"], [])
 
     def test_partial(self):
         def lookup(codes, title, *args):

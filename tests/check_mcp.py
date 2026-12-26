@@ -34,7 +34,7 @@ async def main(home):
         fields = {t.name: set(t.inputSchema["properties"]) for t in tools.tools}
         assert all("shown" in fields[k] for k in ("find_movies", "check_availability_batch", "create_movie_page"))
         assert {"page", "offset", "watched", "prefer_genres", "exclude_more"} <= fields["find_movies"]
-        assert {"recommendation", "use_profile"} <= fields["check_availability_batch"]
+        assert {"recommendation", "use_profile", "page"} <= fields["check_availability_batch"]
         assert {"watched", "max_minutes", "avoid_genres"} <= fields["create_movie_page"]
         assert (await session.get_prompt("movie_night")).messages
         theme = "꿈과 현실의 경계가 모호한 영화"

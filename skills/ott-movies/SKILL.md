@@ -212,8 +212,8 @@ MCP에서는 `movie_details`에 한국어 제목 또는 원제를 전달합니�
 `no_match`에 `candidates`가 있으면 원제와 연도, 감독을 대조합니다.
 연도가 다르면 차이를 알리고 같은 작품인지 확인하기 전에는 등급이나 링크를 옮기지 않습니다.
 동명 작품을 판별할 단서가 부족하면 사용자에게 감독이나 개봉연도를 묻습니다.
-일괄 조회 결과에 `next_lookup`이 있으면 기존 구독과 검색 조건을 유지하고 해당 제목만
-`find_movies`로 조회합니다. 스킬에서는 `--title`과 `--page`를 사용합니다.
+일괄 조회 결과에 `next_lookup`이 있으면 기존 조건에서 `titles`와 `page`만 바꿔 같은 도구로 조회합니다.
+스킬에서는 `--titles`에 해당 제목 하나만 넣고 `--page`를 지정합니다. `--recommendation` 등 기존 옵션을 유지합니다.
 
 ```sh
 python scripts/movies.py --details 기생충 --year 2019

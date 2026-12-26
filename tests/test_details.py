@@ -48,6 +48,14 @@ class Details(unittest.TestCase):
         self.assertEqual(result["movies"], [])
         self.assertEqual(fetch.call_count, 2)
 
+    def test_original_lookup_timeout_keeps_nearby_candidate(self, fetch):
+        nearby = dict(title="달", originalTitle="Moon", originalReleaseYear=2004, fullPath="/kr/movie/m")
+        fetch.side_effect = [reply(), reply(nearby), TimeoutError]
+        result = movie_details("달", 2005)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["candidates"][0]["year"], 2004)
+        self.assertTrue(result["warnings"])
+
     def test_failed_recovery(self, fetch):
         fetch.side_effect = [reply(), TimeoutError]
         self.assertEqual(movie_details("달", 2005)["status"], "unavailable")

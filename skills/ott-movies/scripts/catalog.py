@@ -221,7 +221,9 @@ def movie_details(title: str, year: int | None = None) -> dict[str, Any]:
         if isinstance(original, str) and len(original) <= 160 and key(original) not in ("", key(title)):
             retry = exact_details(original, year)
             if retry["status"] == "unavailable":
-                return retry
+                if not nearby:
+                    return retry
+                result.update(status="partial", warnings=["원제 조회에 실패해 연도가 가까운 후보만 표시합니다."])
             same = [f for f in retry["movies"] if key(f["original_title"] or "") == key(original)]
             if same:
                 result["candidates"] = same
