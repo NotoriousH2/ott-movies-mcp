@@ -1,5 +1,12 @@
 # 변경 내역
 
+## v0.8.0
+
+- [왓챠 구독 상품](https://github.com/NotoriousH2/ott-movies-mcp/pull/34)을 공식 작품 페이지와 대조합니다. 서비스 중단 표시와 조회 실패를 구분합니다.
+- [일괄 조회와 추천 카드](https://github.com/NotoriousH2/ott-movies-mcp/pull/35)에 `brief` 옵션을 추가했습니다. 제목별 조회 실패와 추천에 필요한 줄거리 정보는 유지합니다.
+- [기본 검색 안내](https://github.com/NotoriousH2/ott-movies-mcp/pull/36)와 상세 사용법을 분리했습니다. 스킬을 설치할 때 `reference.md`를 함께 복사합니다.
+- [구독 상품을 찾지 못한 경우](https://github.com/NotoriousH2/ott-movies-mcp/pull/37)에는 확인한 작품의 개봉연도와 결제 방식을 대조합니다.
+
 ## v0.7.0
 
 - 설치한 스킬과 MCP에서 실행 중인 버전을 확인할 수 있습니다. 기존 설치본은 교체 전에 백업합니다.

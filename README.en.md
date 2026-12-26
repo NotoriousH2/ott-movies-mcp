@@ -109,12 +109,14 @@ These commands show what the agent can run after interpreting a request. The CLI
 
 ```sh
 python scripts/movies.py --subscriptions Netflix TVING --director "Bong Joon-ho" --actor "Song Kang-ho"
-python scripts/movies.py --subscriptions Watcha --titles "Parasite" "Oldboy" --compact
+python scripts/movies.py --subscriptions Watcha --titles "Parasite" "Oldboy" --brief
 python scripts/movies.py --subscriptions Netflix --window ending --days 7
 python scripts/movies.py --subscriptions Netflix Watcha --cards --titles "La La Land" "Whiplash"
 ```
 
 - Use `next_offset` with `--offset` on the same page before moving to `next_page` with `--page`.
+- Use `--brief` for batch checks and cards. Batch rows include the title and year, runtime, streaming links and an optional plot for recommendations.
+- Keep `reference.md` in the installed skill folder. It covers advanced filters, profiles, setup and troubleshooting.
 - Pass previous `shown_key` values to `--shown` for fresh picks. Reset the offset when the list changes.
 - Use `--prefer-genres` to rank genres first and `--exclude-more` to extend existing exclusions.
 - Check the year for remakes. A `similar` match is a spelling suggestion.
@@ -124,6 +126,8 @@ python scripts/movies.py --subscriptions Netflix Watcha --cards --titles "La La 
 ## Coverage and data
 
 Netflix, Watcha, TVING, Wavve, Apple TV and Prime Video use [JustWatch Korea](https://www.justwatch.com/kr).
+Watcha offers are cross-checked against [Watcha](https://watcha.com/) title pages.
+A service interruption notice and a failed lookup are reported separately. Other services keep their own links.
 Coupang Play checks up to 12 candidates per page across six public [Kinolights charts](https://kinolights.com/ranking/coupangplay).
 These unofficial sources can miss titles. Availability changes by plan and date.
 
