@@ -276,6 +276,7 @@ python skills/ott-movies/scripts/movies.py --cache status
 
 `movie_night`는 대화에 나온 영화의 순서를 유지합니다.
 “첫 번째와 세 번째를 비교해 줘”라고 하면 에이전트가 직전 추천에서 해당 작품을 찾습니다.
+`카드 02`는 `create_movie_page` 응답의 `cards`에서 `number`가 2인 작품을 가리킵니다.
 조회한 정보가 충분하면 그대로 비교합니다. 빠진 정보는 `movie_details` 등으로 확인합니다.
 
 “그중 100분 안에 끝나는 한 편만”이라고 하면 상영시간이 확인된 후보에서 고릅니다.

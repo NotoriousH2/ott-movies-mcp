@@ -466,6 +466,7 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
         return dict(status="write_error", message="추천 화면 파일과 저장 폴더 권한을 확인하세요.")
     return dict(status="partial" if skipped or batch["status"] != "ok" else "ok",
                 path=str(path), url=path.as_uri(), titles=[m["title"] for m, _ in entries],
+                cards=[dict(number=i, title=m["title"], year=m["year"]) for i, (m, _) in enumerate(entries, 1)],
                 skipped=skipped, warnings=list(dict.fromkeys(warnings)))
 
 
