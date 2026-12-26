@@ -36,6 +36,7 @@ async def main(home):
         assert {"page", "offset", "watched", "prefer_genres", "exclude_more"} <= fields["find_movies"]
         assert {"recommendation", "use_profile", "page"} <= fields["check_availability_batch"]
         assert {"watched", "max_minutes", "avoid_genres"} <= fields["create_movie_page"]
+        assert all("brief" in fields[k] for k in ("check_availability_batch", "create_movie_page"))
         assert (await session.get_prompt("movie_night")).messages
         theme = "꿈과 현실의 경계가 모호한 영화"
         prompt = await session.get_prompt("movie_night", arguments={"theme": theme})
@@ -91,6 +92,10 @@ async def main(home):
         batch = await call("check_availability_batch", titles=["기생충", "올드보이", "기생충"],
                            subscriptions=["티빙", "왓챠", "넷플릭스"])
         assert batch["results"][0]["movies"] and batch["results"][0] == batch["results"][2]
+        brief = await call("check_availability_batch", titles=["기생충"], brief=True,
+                           subscriptions=["티빙", "왓챠", "넷플릭스"])
+        match = batch["results"][0]["movies"][0]
+        assert brief["movies"][0] == [match["shown_key"], match["minutes"], match["streaming"]]
         page = await call("create_movie_page", titles=["기생충"], years=[2019],
                           subscriptions=["티빙", "왓챠", "넷플릭스"], reasons=["봉준호 감독의 영화"])
         assert page["status"] == "ok" and Path(page["path"]).is_file()

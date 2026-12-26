@@ -13,6 +13,7 @@ from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, exact_details, ju
 from preferences import ALIASES, GENRE_NAMES, film_key, movie_preferences
 from catalog_cache import movie_cache, private_mode, private_notice
 from watcha import ambiguous_links, corroborate
+from brief import summarize
 
 VERSION = "0.7.0"
 QUESTION = (
@@ -376,7 +377,8 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                              watched: list[str] | None = None, max_minutes: int | None = None,
                              min_year: int | None = None, max_year: int | None = None,
                              director: str = "", actor: str = "", shown: list[str] | None = None,
-                             exclude_more: list[str] | None = None, page: int = 1) -> dict[str, Any]:
+                             exclude_more: list[str] | None = None, page: int = 1,
+                             brief: bool = False) -> dict[str, Any]:
     """영화 1~12편을 입력 순서대로 확인합니다. compact=true는 줄거리를 생략합니다.
     다음 페이지는 해당 작품의 next_lookup으로 titles와 page만 바꿔 다시 조회합니다.
     추천 후보는 recommendation=true로 확인합니다. use_profile도 켜면 저장한 추천 조건을 적용합니다.
@@ -439,7 +441,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                                           for f in row.get("movies", [])
                                           if not f.get("year") or len(row["movies"]) > 1)),
         )
-    return output
+    return summarize(output, recommendation) if brief else output
 
 
 def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
@@ -450,7 +452,7 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
                       watched: list[str] | None = None, max_minutes: int | None = None,
                       min_year: int | None = None, max_year: int | None = None,
                       director: str = "", actor: str = "", shown: list[str] | None = None,
-                      exclude_more: list[str] | None = None) -> dict[str, Any]:
+                      exclude_more: list[str] | None = None, brief: bool = False) -> dict[str, Any]:
     """추천을 마치면 에이전트가 검색에서 고른 1~6편을 titles에 넣습니다. 사용자에게 제목을 묻지 않습니다.
     heading은 선택 사항입니다. 구독을 다시 확인해 로컬 HTML로 저장하고 포스터는 열 때 외부에서 읽습니다.
     reasons에는 제목 순서대로 추천 이유를 입력합니다. 동명 작품이면 years에 각 작품의 연도를 입력합니다.
@@ -512,6 +514,8 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
         path = save_page(entries, heading, today(), warnings)
     except OSError:
         return dict(status="write_error", message="추천 화면 파일과 저장 폴더 권한을 확인하세요.")
+    if brief and not skipped and not warnings and batch["status"] == "ok" and len(entries) == len(titles):
+        return dict(status="ok", path=str(path))
     return dict(status="partial" if skipped or batch["status"] != "ok" else "ok",
                 path=str(path), url=path.as_uri(), titles=[m["title"] for m, _ in entries],
                 cards=[dict(number=i, title=m["title"], year=m["year"]) for i, (m, _) in enumerate(entries, 1)],
@@ -548,6 +552,7 @@ if __name__ == "__main__":
     for arg in ("max-minutes", "min-year", "max-year"):
         p.add_argument("--" + arg, type=int)
     p.add_argument("--compact", action="store_true")
+    p.add_argument("--brief", action="store_true", help="일괄 조회 또는 카드 결과에서 반복 정보 생략")
     p.add_argument("--director", default="")
     p.add_argument("--actor", default="")
     p.add_argument("--exclude-more", nargs="+")
@@ -573,7 +578,7 @@ if __name__ == "__main__":
     if recommendation and not args["titles"]:
         p.error("--recommendation에는 --titles가 필요합니다.")
     if cards:
-        supported = {"titles", "subscriptions", "kinolights_ids", "use_profile"} | filters
+        supported = {"titles", "subscriptions", "kinolights_ids", "use_profile", "brief"} | filters
         if not args["titles"] or any(v != p.get_default(k) for k, v in args.items() if k not in supported):
             p.error("--cards에는 --titles와 구독 정보, 화면 옵션만 함께 사용하세요.")
         print(json.dumps(create_movie_page(**{k: args[k] for k in supported}, **card_args), ensure_ascii=False))
@@ -581,6 +586,9 @@ if __name__ == "__main__":
     if card_args:
         p.error("추천 화면 옵션에는 --cards가 필요합니다.")
     titles = args.pop("titles")
+    brief = args.pop("brief")
+    if brief and not titles:
+        p.error("--brief에는 --titles가 필요합니다.")
     if args["exact_only"] and not args["title"].strip():
         p.error("--exact-only에는 --title이 필요합니다.")
     details, year = args.pop("details"), args.pop("year")
@@ -617,7 +625,8 @@ if __name__ == "__main__":
             p.error("--titles에는 --limit을 사용할 수 없습니다.")
         output = check_availability_batch(titles, args["subscriptions"], args["kinolights_ids"],
                                           args["use_profile"], args["compact"], recommendation,
-                                          page=args["page"], **{k: args[k] for k in filters})
+                                          page=args["page"], brief=brief, **{k: args[k] for k in filters})
     else:
         output = find_movies(**args)
-    print(json.dumps(output, ensure_ascii=False, indent=None if args["compact"] else 2))
+    print(json.dumps(output, ensure_ascii=False, indent=None if args["compact"] or brief else 2,
+                     separators=(",", ":") if brief else None))
