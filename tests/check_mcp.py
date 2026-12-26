@@ -17,7 +17,7 @@ async def main(home):
         await session.initialize()
         tools = await session.list_tools()
         names = {t.name for t in tools.tools}
-        assert {"movie_options", "find_movies", "check_availability_batch"} <= names
+        assert {"movie_options", "find_movies", "check_availability_batch", "create_movie_page"} <= names
         assert (await session.get_prompt("movie_night")).messages
 
         async def call(name, **kwargs):
@@ -50,6 +50,10 @@ async def main(home):
         batch = await call("check_availability_batch", titles=["기생충", "올드보이", "기생충"],
                            subscriptions=["티빙", "왓챠", "넷플릭스"])
         assert batch["results"][0]["movies"] and batch["results"][0] == batch["results"][2]
+        page = await call("create_movie_page", titles=["기생충"], years=[2019],
+                          subscriptions=["티빙", "왓챠", "넷플릭스"], reasons=["봉준호 감독의 영화"])
+        assert page["status"] == "ok" and Path(page["path"]).is_file()
+        assert "봉준호 감독의 영화" in Path(page["path"]).read_text("utf8")
         print("Batch", [(r["query"], r["status"]) for r in batch["results"]])
         selected = await find(subscriptions=["티빙", "넷플릭스", "왓챠"], director="봉준호",
                               actor="송강호", compact=True)

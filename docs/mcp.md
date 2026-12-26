@@ -22,6 +22,7 @@ MCP 클라이언트에서 `find_movies`를 선택합니다.
 | `check_availability_batch` 도구 | 여러 영화의 구독 여부 확인 |
 | `movie_preferences` 도구 | 구독 정보와 취향 관리 |
 | `movie_details` 도구 | 감독, 출연진과 관람 등급 조회 |
+| `create_movie_page` 도구 | 추천 이유와 시청 링크를 담은 HTML 저장 |
 | `movie_cache` 도구 | 조회 캐시 상태 확인과 삭제 |
 | `movie_night` 프롬프트 | 구독 정보를 확인하고 세 편 이내로 추천하도록 모델에 요청 |
 
@@ -258,3 +259,24 @@ python skills/ott-movies/scripts/movies.py --cache status
 
 캐시를 비우면 다음 검색에서 외부 서비스에 다시 요청합니다.
 프로필에 저장한 구독 정보와 시청 기록은 유지됩니다.
+
+## 12. 추천 화면 만들기
+
+`create_movie_page`에 1~6편을 입력합니다. 동명 작품은 `years`로 구분합니다.
+
+```json
+{
+  "subscriptions": ["티빙", "왓챠"],
+  "titles": ["위플래쉬", "라라랜드"],
+  "years": [2014, 2016],
+  "heading": "음악이 주인공인 밤",
+  "reasons": ["긴장감 있는 드럼 연주가 돋보입니다.", "재즈와 춤으로 두 사람의 꿈을 그립니다."]
+}
+```
+
+영화별 구독 여부를 확인한 뒤 `path`에 HTML을 저장합니다.
+`skipped`는 제외된 제목과 사유를 담습니다. 동명 작품만 있다면 `ask_year`를 반환합니다.
+
+기본 폴더는 서버를 실행한 기기의 `~/.ott-movies/pages`입니다.
+포스터는 브라우저가 JustWatch나 키노라이츠에서 읽습니다.
+제목과 추천 이유는 파일에 남습니다. 캐시를 지워도 유지되므로 필요가 없으면 파일을 직접 삭제하세요.

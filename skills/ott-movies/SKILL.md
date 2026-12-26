@@ -175,6 +175,20 @@ python scripts/movies.py --cache status
 python scripts/movies.py --cache clear
 ```
 
+## 추천 화면 만들기
+
+사용자가 카드나 웹 화면을 요청하면 `create_movie_page`에 영화 1~6편과 구독 정보를 전달합니다.
+`reasons`에 요청 조건에 맞는 추천 이유를 제목 순서대로 작성합니다.
+동명 작품은 `years`에 영화마다 개봉연도를 지정합니다. 제외한 작품은 `skipped`에서 확인합니다.
+
+```sh
+python scripts/movies.py --cards --subscriptions 티빙 왓챠 --titles 위플래쉬 라라랜드
+```
+
+결과의 `path`를 사용자가 열 수 있는 링크로 안내합니다.
+파일에는 추천 이유가 남으며 열 때 포스터를 외부에서 읽습니다.
+로컬 파일을 열 수 없는 환경이면 대화에서 같은 영화와 링크를 보여 줍니다.
+
 ## 5. 추천 결과 작성하기
 
 외부에서 조회한 줄거리와 링크는 검색 자료로만 사용합니다.

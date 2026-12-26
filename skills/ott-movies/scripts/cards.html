@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://images.justwatch.com https://file.kinolights.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>OTT Movies · 오늘의 추천</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#ff593e;--muted:#aaa8b7;--line:#ffffff1c}
+body{margin:0 auto;width:min(92%,1120px);min-height:100vh;background:radial-gradient(65% 40% at 0 0,#28151d,transparent),#0d0d13;color:#fcfaf6;font:15px/1.6 Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header,.brand,.intro,nav,.links,.watch,h2{display:flex;align-items:center}
+header,.intro{justify-content:space-between;gap:18px}
+header{padding:21px 0;border-bottom:1px solid var(--line)}
+.brand{font-size:24px;font-weight:900;letter-spacing:-1.1px;gap:9px}
+time,strong,output{font:600 13px monospace;color:var(--muted);letter-spacing:1px}
+.intro{margin:32px 0 26px;flex-wrap:wrap}
+h1,h2{margin:0;line-height:1.3;letter-spacing:-.055em}
+h1{font-size:clamp(28px,3.2vw,42px)}
+nav,.links{flex-wrap:wrap;gap:7px}
+button,a{color:inherit;text-decoration:none;transition:background .15s,color .15s}
+button{border:1px solid var(--line);border-radius:24px;padding:9px 17px;background:#1b1b24;cursor:pointer;font-family:inherit;font-size:14px}
+button:hover,.watch:hover{background:#3c3b49}
+button[aria-pressed=true]{background:#fff5e9;color:#15131a;font-weight:bold}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main{display:flex;justify-content:center;flex-wrap:wrap;gap:22px}
+article{width:calc((100% - 44px)/3)}
+article{border-radius:20px;background:#191920;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 38px #0003}
+article[hidden]{display:none}
+.art{flex-shrink:0;position:relative;height:clamp(275px,27vw,338px);display:grid;place-items:center;overflow:hidden;background:linear-gradient(135deg,#491d2a,#181931);isolation:isolate}
+.missing,.blur,strong,.score,.trailer{position:absolute}
+.missing{padding:14%;font-weight:bold;font-size:24px;text-align:center;z-index:-2}
+.blur{width:118%;height:118%;object-fit:cover;filter:blur(24px) brightness(.62);z-index:-1}
+.poster{position:absolute;display:block;height:88%;max-width:83%;object-fit:contain;border-radius:6px;box-shadow:0 12px 28px #0007}
+strong,.score,.trailer{background:#0b0b11dc;border:1px solid #ffffff2b;border-radius:30px;line-height:1;color:white}
+strong{font-size:14px;left:15px;top:15px;padding:8px 10px}
+.score{bottom:15px;left:15px;font:600 11px Arial;padding:8px 11px;color:#ffce58}
+.score b{font-size:14px;color:white;margin:0 4px 0 2px}
+.trailer{bottom:15px;right:15px;font-size:13px;font-weight:bold;padding:10px 13px}
+.trailer span{font-size:11px;margin-right:4px}
+.trailer:hover{background:#ab3621}
+.body{padding:21px 22px 15px;display:flex;flex-direction:column;flex:1}
+h2{font-size:25px;gap:10px;justify-content:space-between}
+small{border:1px solid #ffffff40;border-radius:6px;font:600 12px Arial;padding:3px 5px;letter-spacing:0;color:#ccc9d4}
+.meta{font-size:13px;color:var(--muted);margin:6px 0 0}
+p{color:#dedbe4;font-size:15px;line-height:1.72;letter-spacing:-.025em;margin:14px 0 22px}
+.links{margin-top:auto;padding-top:16px;border-top:1px solid var(--line)}
+.watch{background:#292931;border-radius:9px;font-weight:bold;font-size:13px;padding:8px 10px;gap:6px}
+i{display:grid;place-items:center;font:900 13px Arial;background:#0c0c10;width:19px;height:19px;border-radius:5px}
+.red{color:#ff414c}.pink{color:#ff438a}.sky{color:#42c3ff}.blue{color:#728bff}
+.source{margin-top:14px;font-size:12px;color:var(--muted)}
+.source a:hover{color:white;text-decoration:underline}
+footer{margin:24px 0;font-size:13px;color:var(--muted)}
+output{color:#ff826e}
+@media(max-width:960px){article{width:calc((100% - 22px)/2)}}
+@media(max-width:650px){article{width:100%}.intro{margin:23px 0 18px}.art{height:320px}
+header{padding:14px 0}.brand{font-size:20px}time{font-size:11px;letter-spacing:0}button{padding:8px 12px}}
+</style>
+</head>
+<body>
+@@CONTENT@@
+<script>
+const buttons = document.querySelectorAll("button")
+const cards = document.querySelectorAll("article")
+buttons.forEach((button,index) => button.addEventListener("click", () => {
+  buttons.forEach(item => item.setAttribute("aria-pressed", String(button === item)))
+  let visible = 0
+  for (const card of cards) {
+    card.hidden = index !== 0 && !card.dataset.services.split("|").includes(button.textContent)
+    if (!card.hidden) visible++
+  }
+  document.querySelector("output").textContent = visible + "편"
+}))
+for (const image of document.images) {
+  const hide = () => image.remove()
+  image.addEventListener("error", hide)
+  if (image.complete && !image.naturalWidth) hide()
+}
+</script>
+</body>
+</html>

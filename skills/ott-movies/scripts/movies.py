@@ -343,6 +343,49 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
     return dict(status=status, results=[dict(query=t, **results[key(t)]) for t in titles])
 
 
+def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
+                      reasons: list[str] | None = None, heading: str = "오늘의 추천 영화",
+                      years: list[int] | None = None, use_profile: bool = False,
+                      kinolights_ids: list[int] | None = None) -> dict[str, Any]:
+    """요청한 1~6편의 구독 여부를 다시 확인해 로컬 HTML로 저장합니다. 포스터는 열 때 외부에서 읽습니다.
+    reasons에는 제목 순서대로 추천 이유를 입력합니다. 동명 작품이면 years에 각 작품의 연도를 입력합니다.
+    """
+    from cards import save_page
+    if (not 1 <= len(titles) <= 6 or not heading.strip() or len(heading) > 80
+            or (years is not None and (len(years) != len(titles) or any(not 1800 <= y <= 2200 for y in years)))
+            or (reasons is not None and (len(reasons) != len(titles) or any(len(r) > 400 for r in reasons)))):
+        return dict(status="invalid_filter", message="영화 1~6편과 제목 순서에 맞는 추천 이유, 개봉연도를 확인하세요.")
+    batch = check_availability_batch(titles, subscriptions, kinolights_ids, use_profile)
+    if "results" not in batch:
+        return batch
+    entries, skipped, warnings, seen = [], [], [], set()
+    for i, row in enumerate(batch["results"]):
+        warnings.extend(row["warnings"])
+        films = [m for m in row["movies"] if years is None or m["year"] == years[i]]
+        if len(films) != 1:
+            state = "ambiguous" if films else row["status"] if row["status"] != "ok" else "no_match"
+            skipped.append(dict(title=titles[i], status=state, years=[f["year"] for f in films]))
+            continue
+        m = films[0]
+        identity = (m["title"], m["year"])
+        if identity in seen:
+            continue
+        seen.add(identity)
+        entries.append((m, reasons[i] if reasons else ""))
+    if not entries:
+        state = "unavailable" if batch["status"] == "unavailable" else "no_match"
+        if any(s["status"] == "ambiguous" for s in skipped):
+            state = "ask_year"
+        return dict(status=state, skipped=skipped, warnings=list(dict.fromkeys(warnings)))
+    try:
+        path = save_page(entries, heading, today(), warnings)
+    except OSError:
+        return dict(status="write_error", message="추천 화면 파일과 저장 폴더 권한을 확인하세요.")
+    return dict(status="partial" if skipped or batch["status"] != "ok" else "ok",
+                path=str(path), url=path.as_uri(), titles=[m["title"] for m, _ in entries],
+                skipped=skipped, warnings=list(dict.fromkeys(warnings)))
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="한국 OTT 구독 영화 검색 및 추천")
@@ -352,6 +395,10 @@ if __name__ == "__main__":
     mode.add_argument("--titles", nargs="+")
     mode.add_argument("--details", metavar="TITLE")
     mode.add_argument("--cache", choices=["status", "clear"])
+    p.add_argument("--cards", action="store_true")
+    p.add_argument("--reasons", nargs="+")
+    p.add_argument("--years", nargs="+", type=int)
+    p.add_argument("--heading")
     p.add_argument("--year", type=int)
     mode.add_argument("--profile", choices=["read", "update", "append", "clear"])
     p.add_argument("--confirm", action="store_true")
@@ -377,6 +424,16 @@ if __name__ == "__main__":
             p.error("--cache는 단독으로 사용하세요.")
         print(json.dumps(movie_cache(cache_action), ensure_ascii=False, indent=2))
         sys.exit(0)
+    cards = args.pop("cards")
+    card_args = {k: v for k in ("years", "reasons", "heading") if (v := args.pop(k)) is not None}
+    if cards:
+        supported = {"titles", "subscriptions", "kinolights_ids", "use_profile"}
+        if not args["titles"] or any(v != p.get_default(k) for k, v in args.items() if k not in supported):
+            p.error("--cards에는 --titles와 구독 정보, 화면 옵션만 함께 사용하세요.")
+        print(json.dumps(create_movie_page(**{k: args[k] for k in supported}, **card_args), ensure_ascii=False))
+        sys.exit(0)
+    if card_args:
+        p.error("추천 화면 옵션에는 --cards가 필요합니다.")
     titles = args.pop("titles")
     details, year = args.pop("details"), args.pop("year")
     if details is not None:
