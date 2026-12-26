@@ -30,6 +30,12 @@ async def main(home):
         text = prompt.messages[0].content.text
         assert theme in text and "check_availability_batch" in text and "create_movie_page" in text
 
+        followup = "첫 번째와 세 번째 중 한 편만 골라 줘"
+        result = await session.get_prompt("movie_night", arguments={"theme": followup})
+        assert followup in result.messages[0].content.text
+        for instructions in (init.instructions, result.messages[0].content.text):
+            assert "카드 번호" in instructions and "한 편" in instructions and "필수 조건" in instructions
+
         async def call(name, **kwargs):
             result = await session.call_tool(name, kwargs)
             assert not result.isError, result.content
