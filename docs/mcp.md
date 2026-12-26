@@ -167,6 +167,8 @@ python skills/ott-movies/scripts/movies.py --subscriptions 티빙 왓챠 --title
 | `append` | 목록에 중복 없이 추가 |
 | `clear` | 전체 기록 삭제 |
 
+### 동명 작품의 평가
+
 기존 기록도 끝의 괄호 안 숫자 네 자리를 개봉연도로 해석합니다.
 같은 제목에 좋아요와 싫어요를 모두 저장하려면 각 작품의 연도를 적습니다.
 
