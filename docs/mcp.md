@@ -175,3 +175,27 @@ python skills/ott-movies/scripts/movies.py --profile read
 
 검색은 기록을 변경하지 않습니다.
 삭제 요청에만 `--profile clear --confirm`을 사용합니다.
+
+## 9. 신규 등록작과 종료 예정작 조회하기
+
+`find_movies`에 기간을 지정하면 서비스별 날짜가 확인된 작품을 조회합니다.
+
+```json
+{"subscriptions":["넷플릭스"],"window":"ending","days":7}
+```
+
+| 조건 | 조회 범위 | 정렬 |
+| --- | --- | --- |
+| `new` | 오늘을 포함한 최근 기간 | 최근 등록순 |
+| `ending` | 오늘부터 지정한 기간 | 종료일이 가까운 순 |
+
+한국 날짜 기준으로 1일부터 14일까지 지정할 수 있습니다. 기본값은 7일입니다.
+영화마다 `dates`에서 서비스 이름과 날짜를 확인합니다.
+
+```sh
+python skills/ott-movies/scripts/movies.py --subscriptions 넷플릭스 --window new --days 3
+```
+
+JustWatch의 신규 목록은 하루 최대 60편, 종료 예정 목록은 한 번에 최대 60편을 조회합니다.
+신규 날짜는 구독 상품이 목록에 등록된 날짜로 실제 서비스 최초 공개일과 다를 수 있습니다.
+쿠팡플레이는 키노라이츠 상세 페이지에서 시작일 또는 종료일이 확인된 작품만 표시합니다.

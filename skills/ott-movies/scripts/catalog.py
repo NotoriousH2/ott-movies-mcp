@@ -80,7 +80,15 @@ def movie(title, original, year, minutes, genres, overview, rating, links, sourc
                 sources=[source])
 
 
-def justwatch(codes, title, genres, max_minutes, min_year, max_year):
+NEW_QUERY = (QUERY.replace("popularTitles", "newTitles")
+             .replace("sortBy: POPULAR", "date: $day")
+             .replace("$count: Int!", "$count: Int!, $day: Date!")
+             .replace("edges { node", "edges { newOffer(platform: WEB) { dateCreated monetizationType "
+                      "package { shortName } } node"))
+ENDING_QUERY = QUERY.replace("sortBy: POPULAR", "sortBy: AVAILABLE_TO")
+
+
+def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None, ending=False):
     where = {"objectTypes": ["MOVIE"], "packages": codes, "monetizationTypes": ["FLATRATE"]}
     if title:
         where["searchQuery"] = title
@@ -90,24 +98,34 @@ def justwatch(codes, title, genres, max_minutes, min_year, max_year):
         where["runtime"] = {"max": max_minutes}
     if min_year or max_year:
         where["releaseYear"] = {"min": min_year, "max": max_year}
-    body = json.dumps({"query": QUERY, "variables": {"where": where, "count": 60}}).encode()
+    query = NEW_QUERY if day else ENDING_QUERY if ending else QUERY
+    variables = {"where": where, "count": 60}
+    if day:
+        variables["day"] = day
+    body = json.dumps({"query": query, "variables": variables}).encode()
     result = json.loads(fetch("https://apis.justwatch.com/graphql", body))
     if result.get("errors"):
         raise ValueError("JustWatch query failed")
     movies = []
-    for edge in result["data"]["popularTitles"]["edges"]:
+    for edge in result["data"]["newTitles" if day else "popularTitles"]["edges"]:
         node = edge["node"]
         if node.get("objectType") != "MOVIE":
             continue
         info = node["content"]
         links = {}
+        dates = {}
+        new = edge.get("newOffer") or {}
         for offer in node.get("offers") or []:
             code = offer["package"]["shortName"]
             if code not in codes or offer["monetizationType"] != "FLATRATE":
                 continue
             if offer.get("availableTo") and offer["availableTo"][:10] < today():
                 continue
+            if day and (new.get("monetizationType") != "FLATRATE"
+                        or (new.get("package") or {}).get("shortName") != code):
+                continue
             links[code] = offer.get("standardWebURL")
+            dates[SERVICES[code][0]] = {"new": new.get("dateCreated"), "ending": offer.get("availableTo")}
         path = info.get("fullPath") or ""
         if not links or not info.get("title") or not path.startswith("/kr/"):
             continue
@@ -115,6 +133,8 @@ def justwatch(codes, title, genres, max_minutes, min_year, max_year):
         movies.append(movie(info["title"], info.get("originalTitle"), info.get("originalReleaseYear"),
                             info.get("runtime"), tags, info.get("shortDescription"),
                             (info.get("scoring") or {}).get("imdbScore"), links, "https://www.justwatch.com" + path))
+        if day or ending:
+            movies[-1]["offer_dates"] = dates
     return movies
 
 
@@ -174,9 +194,11 @@ def kino_movie(number):
         offer = coupang_offer(item)
         if offer:
             tags = [KINO_GENRES.get(g, g) for g in item.get("genres") or []]
-            return movie(item["titleKr"], item.get("titleOri") or item.get("titleEn"),
+            film = movie(item["titleKr"], item.get("titleOri") or item.get("titleEn"),
                          item.get("openYear"), item.get("showTime"), tags, item.get("synopsis"),
                          item.get("imdbScore"), {"cou": offer.get("url")}, KINO + path)
+            film["offer_dates"] = {"쿠팡플레이": {"new": offer.get("openDate"), "ending": offer.get("expireDate")}}
+            return film
 
 
 CATALOG_ERRORS = (OSError, HTTPException, ValueError, LookupError, TypeError, AttributeError, OverflowError)

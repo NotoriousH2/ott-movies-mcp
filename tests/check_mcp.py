@@ -43,6 +43,12 @@ async def main(home):
                            subscriptions=["티빙", "왓챠", "넷플릭스"])
         assert batch["results"][0]["movies"] and batch["results"][0] == batch["results"][2]
         print("Batch", [(r["query"], r["status"]) for r in batch["results"]])
+        for window in ("new", "ending"):
+            updates = await find(subscriptions=["넷플릭스"], window=window, days=3)
+            print(window, updates["status"], [(m["title"], m["dates"]) for m in updates["movies"]])
+            assert updates["status"] in ("ok", "no_match")
+            for film in updates["movies"]:
+                assert updates["start"] <= film["dates"]["넷플릭스"] <= updates["end"]
         if "--features" in sys.argv:
             return
         for service in ["넷플릭스", "왓챠", "티빙", "웨이브", "쿠팡플레이", "애플TV", "아마존 프라임 비디오"]:

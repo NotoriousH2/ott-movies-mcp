@@ -3,7 +3,8 @@ import argparse
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from datetime import date, timedelta
+from typing import Any, Literal
 
 from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, today
 from preferences import ALIASES, GENRE_NAMES, movie_preferences
@@ -21,7 +22,24 @@ def movie_options() -> dict[str, Any]:
                 genres=list(GENRES.values()))
 
 
-def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, limit):
+def dated_movies(films, window, start, end):
+    for film in films:
+        matches = {}
+        for name, dates in film.get("offer_dates", {}).items():
+            value = dates.get(window)
+            if not isinstance(value, str) or name not in film["streaming"]:
+                continue
+            try:
+                event = date.fromisoformat(value[:10])
+            except ValueError:
+                continue
+            if start <= event <= end:
+                matches[name] = event.isoformat()
+        if matches:
+            yield dict(film, dates=matches, streaming={s: film["streaming"][s] for s in matches})
+
+
+def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year, limit, window=None):
     chosen = {}
     query = key(title)
     for film in films:
@@ -42,16 +60,23 @@ def select(films, title, genres, avoid, watched, max_minutes, min_year, max_year
         identity = (name, year)
         if identity in chosen:
             prior = chosen[identity]
+            if window:
+                prior["dates"].update(film["dates"])
             prior["streaming"].update(film["streaming"])
             prior["sources"] = list(dict.fromkeys(prior["sources"] + film["sources"]))
             continue
+        film.pop("offer_dates", None)
         chosen[identity] = film
 
     def rank(film):
         names = (key(film["title"]), key(film["original_title"] or ""))
         return (bool(query and query in names), len(genres.intersection(film["genres"])),
                 film["imdb"] or 0)
-    return sorted(chosen.values(), key=rank, reverse=True)[:limit]
+    ordered = sorted(chosen.values(), key=rank, reverse=True)
+    if window:
+        nearest = max if window == "new" else min
+        ordered.sort(key=lambda m: nearest(m["dates"].values()), reverse=window == "new")
+    return ordered[:limit]
 
 
 def find_movies(subscriptions: list[str] | None = None, title: str = "",
@@ -59,13 +84,15 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 watched: list[str] | None = None, max_minutes: int | None = None,
                 min_year: int | None = None, max_year: int | None = None,
                 limit: int = 5, kinolights_ids: list[int] | None = None,
-                use_profile: bool = False) -> dict[str, Any]:
+                use_profile: bool = False, window: Literal["new", "ending"] | None = None,
+                days: int = 7) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     subscriptions는 서비스 이름 배열. genres는 하나 이상 일치, avoid_genres와 watched(제목)는 제외.
     연도와 분은 경계 포함, limit 1~15. 쿠팡플레이는 기본 인기 순위만 조회.
     순위 외에는 웹 검색으로 확인한 kinolights.com/season/숫자의 숫자를 kinolights_ids에 전달(최대 12개).
     status=unavailable은 조회 실패, partial은 일부 실패. warnings를 확인해 제공 여부를 단정하지 않는다.
     use_profile은 저장된 구독과 추천 조건을 적용합니다. 제목 검색에는 구독만 사용합니다.
+    window는 신규 등록(new) 또는 종료 예정(ending)입니다. days는 오늘을 포함한 1~14일입니다.
     """
     if use_profile:
         stored = movie_preferences()
@@ -97,6 +124,8 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     wanted = {GENRE_NAMES[key(s)] for s in genres}
     avoid = {GENRE_NAMES[key(s)] for s in avoid_genres}
     title = title.strip()
+    if (window not in (None, "new", "ending") or not 1 <= days <= 14):
+        return dict(status="invalid_filter", message="조회 기간은 오늘을 포함해 1일부터 14일까지입니다.")
     if (not 1 <= limit <= 15 or (max_minutes is not None and max_minutes < 1)
             or any(y is not None and not 1800 <= y <= 2200 for y in (min_year, max_year))
             or (min_year and max_year and min_year > max_year) or wanted & avoid
@@ -105,10 +134,30 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
         return dict(status="invalid_filter", message="검색어, 장르 중복, 상영시간, 연도 범위, 결과 수 또는 작품 번호를 확인하세요.")
 
     films, warnings, failed = [], [], []
+    now = date.fromisoformat(today())
+    span = timedelta(days=days - 1)
+    start, end = (now - span, now) if window == "new" else (now, now + span)
+    incomplete = False
     other = [c for c in codes if c != "cou"]
-    if other:
+    params = (other, title, wanted, max_minutes, min_year, max_year)
+    if other and window == "new":
+        missing = []
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            dates = [(now - timedelta(days=i)).isoformat() for i in range(days)]
+            tasks = {d: pool.submit(justwatch, *params, day=d) for d in dates}
+            for day, task in tasks.items():
+                try:
+                    films.extend(task.result())
+                except CATALOG_ERRORS:
+                    missing.append(day)
+        if len(missing) == days:
+            failed.append("JustWatch")
+        elif missing:
+            warnings.append("신규 목록 조회 실패일 " + ", ".join(missing))
+            incomplete = True
+    elif other:
         try:
-            films.extend(justwatch(other, title, wanted, max_minutes, min_year, max_year))
+            films.extend(justwatch(*params, ending=True) if window else justwatch(*params))
         except CATALOG_ERRORS:
             failed.append("JustWatch")
     if "cou" in codes:
@@ -120,14 +169,19 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
             failed.append("키노라이츠")
     if failed:
         warnings.append(", ".join(failed) + " 조회 실패. 해당 서비스에서 시청 불가하다는 뜻은 아닙니다.")
+    period = {}
+    if window:
+        period = dict(window=window, start=start.isoformat(), end=end.isoformat())
+        warnings.append("날짜가 확인된 구독 상품만 표시합니다. 제공처의 전체 목록과 다를 수 있습니다.")
+        films = dated_movies(films, window, start, end)
     result = select(films, title, wanted, avoid, {key(s) for s in watched or []},
-                    max_minutes, min_year, max_year, limit)
-    status = "ok" if result else "no_match"
+                    max_minutes, min_year, max_year, limit, window)
+    status = "partial" if incomplete else "ok" if result else "no_match"
     if failed:
         sources_requested = 2 if other and "cou" in codes else 1
         status = "unavailable" if len(failed) == sources_requested else "partial"
     return dict(status=status, region="KR", checked=today(), subscriptions=[SERVICES[c][0] for c in codes],
-                warnings=warnings, movies=result)
+                warnings=warnings, movies=result, **period)
 
 
 def check_availability_batch(titles: list[str], subscriptions: list[str] | None = None,
@@ -180,6 +234,8 @@ if __name__ == "__main__":
     mode.add_argument("--profile", choices=["read", "update", "append", "clear"])
     p.add_argument("--confirm", action="store_true")
     p.add_argument("--use-profile", action="store_true")
+    p.add_argument("--window", choices=["new", "ending"])
+    p.add_argument("--days", type=int, default=7)
     p.add_argument("--liked", nargs="+")
     p.add_argument("--disliked", nargs="+")
     for arg in ("genres", "avoid-genres", "watched"):
@@ -191,6 +247,8 @@ if __name__ == "__main__":
     args = vars(p.parse_args())
     titles = args.pop("titles")
     action = args.pop("profile")
+    if (titles or action) and (args["window"] or args["days"] != 7):
+        p.error("기간 검색은 --titles 또는 --profile과 함께 사용할 수 없습니다.")
     confirm = args.pop("confirm")
     liked, disliked = args.pop("liked"), args.pop("disliked")
     if not action and (liked or disliked or confirm):
