@@ -35,10 +35,14 @@ async def main(home):
         assert (await call("movie_preferences", action="clear", confirm=True))["status"] == "cleared"
 
         assert (await find())["status"] == "ask_subscriptions"
+        assert (await call("movie_details", title=" "))["status"] == "invalid_filter"
         assert (await find(subscriptions=["티빙"], max_minutes=0))["status"] == "invalid_filter"
         print("MCP initialization, tool schemas, prompt, subscription question and validation OK")
         if "--live" not in sys.argv:
             return
+        info = (await call("movie_details", title="기생충", year=2019))["movies"][0]
+        assert info["year"] == 2019 and info["directors"] and info["cast"]
+        print(info["title"], info["directors"], info["cast"][0], info["certification_kr"])
         batch = await call("check_availability_batch", titles=["기생충", "올드보이", "기생충"],
                            subscriptions=["티빙", "왓챠", "넷플릭스"])
         assert batch["results"][0]["movies"] and batch["results"][0] == batch["results"][2]

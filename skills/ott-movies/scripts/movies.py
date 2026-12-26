@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any, Literal
 
-from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, today
+from catalog import CATALOG_ERRORS, GENRES, SERVICES, coupang, justwatch, key, movie_details, today
 from preferences import ALIASES, GENRE_NAMES, movie_preferences
 
 QUESTION = (
@@ -231,6 +231,8 @@ if __name__ == "__main__":
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--title", default="")
     mode.add_argument("--titles", nargs="+")
+    mode.add_argument("--details", metavar="TITLE")
+    p.add_argument("--year", type=int)
     mode.add_argument("--profile", choices=["read", "update", "append", "clear"])
     p.add_argument("--confirm", action="store_true")
     p.add_argument("--use-profile", action="store_true")
@@ -246,6 +248,14 @@ if __name__ == "__main__":
     p.add_argument("--kinolights-ids", type=int, nargs="+")
     args = vars(p.parse_args())
     titles = args.pop("titles")
+    details, year = args.pop("details"), args.pop("year")
+    if details is not None:
+        if any(v != p.get_default(k) for k, v in args.items()):
+            p.error("--details에는 --year만 함께 사용하세요.")
+        print(json.dumps(movie_details(details, year), ensure_ascii=False, indent=2))
+        sys.exit(0)
+    if year is not None:
+        p.error("--year는 --details와 함께 사용하세요.")
     action = args.pop("profile")
     if (titles or action) and (args["window"] or args["days"] != 7):
         p.error("기간 검색은 --titles 또는 --profile과 함께 사용할 수 없습니다.")
