@@ -293,13 +293,36 @@ def kino_movie(number):
 CATALOG_ERRORS = (OSError, HTTPException, ValueError, LookupError, TypeError, AttributeError, OverflowError)
 
 
-def coupang(title, ids):
+CHARTS = ("coupangplay", "netflix", "watcha", "tving", "wavve", "boxoffice")
+
+
+def chart_candidates(title):
+    charts = CHARTS
+    ids, missing = {}, []
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        tasks = {chart: pool.submit(kino_page, "/ranking/" + chart) for chart in charts}
+        for chart, task in tasks.items():
+            try:
+                for m in task.result():
+                    if coupang_offer(m) and (not title or key(title) in key(m["titleKr"])):
+                        ids[int(m["id"])] = None
+            except CATALOG_ERRORS:
+                missing.append(chart)
+    if len(missing) == len(charts):
+        raise ValueError("No ranking available")
+    return list(ids), missing
+
+
+def coupang(title, ids, page=1):
     warnings = []
+    more = False
     if not ids:
-        rows = kino_page("/ranking/coupangplay")
-        ids = [int(m["id"]) for m in rows if coupang_offer(m)
-               and (not title or key(title) in key(m["titleKr"]))]
-        warnings.append("쿠팡플레이는 키노라이츠 인기 순위 내 작품만 확인했습니다. 순위 밖 작품은 별도 검색이 필요합니다.")
+        ids, missing = chart_candidates(title)
+        if missing:
+            warnings.append("키노라이츠 일부 순위 조회 실패 " + ", ".join(missing))
+        more = len(ids) > 12 * page
+        ids = ids[(page - 1) * 12:page * 12]
+        warnings.append("쿠팡플레이는 키노라이츠 공개 순위에 나온 후보만 확인합니다. 전체 목록과 다를 수 있습니다.")
     movies = []
     failures = 0
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -315,4 +338,4 @@ def coupang(title, ids):
         if failures == len(tasks):
             raise ValueError("All details unavailable")
         warnings.append("쿠팡플레이 일부 작품 상세 조회 실패")
-    return movies, warnings
+    return Page(movies, more), warnings

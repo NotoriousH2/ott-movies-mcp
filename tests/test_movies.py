@@ -106,6 +106,21 @@ class Movies(unittest.TestCase):
         with patch("movies.coupang", return_value=([film(service="cou")], [])):
             self.assertEqual(find_movies(["쿠플", "티빙"])["status"], "partial")
 
+    @patch("catalog.kino_movie")
+    @patch("catalog.kino_page")
+    def test_cross_chart(self, chart, detail):
+        def entry(i, price=0):
+            return dict(id=i, titleKr="별", vodOfferItems=[
+                dict(providerId=14, monetizationType="streaming", retailPrice=price)])
+        chart.side_effect = lambda p: ([entry(i) for i in range(1, 13)] if p.endswith("coupangplay")
+                                       else [entry(12), entry(13), entry(14, 100)])
+        detail.return_value = film(service="cou")
+        r = find_movies(["쿠플"], page=2)
+        self.assertEqual(r["status"], "ok")
+        self.assertIsNone(r["next_page"])
+        detail.assert_called_once_with(13)
+        self.assertEqual(find_movies(["쿠플"], page=2, kinolights_ids=[1])["status"], "invalid_filter")
+
     @patch("catalog.fetch")
     def test_kino_details(self, fetch):
         offer = dict(providerId=14, monetizationType="streaming")
