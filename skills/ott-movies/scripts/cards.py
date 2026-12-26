@@ -25,8 +25,9 @@ def safe(url, *hosts):
     return ""
 
 
-def anchor(url, label, style=""):
-    return f'<a class="{style}" href="{url}" rel="noreferrer" target="_blank">{label}</a>'
+def anchor(url, label, style="", accessible=""):
+    description = f' aria-label="{escape(accessible)}"' if accessible else ""
+    return f'<a class="{style}" href="{url}" rel="noreferrer" target="_blank"{description}>{label}</a>'
 
 
 def card(film, index, reason):
@@ -37,7 +38,9 @@ def card(film, index, reason):
         visual += (f'<img class="blur" alt="" src="{poster}">'
                    f'<img class="poster" alt="{title} 포스터" src="{poster}">')
     trailer = safe(film.get("trailer_url"), "www.youtube.com")
-    preview = anchor(trailer, '<span aria-hidden="true">▶</span> 예고편', "trailer") if trailer else ""
+    identity = f'{film["title"]} ({film.get("year") or "연도 미확인"})'
+    preview = anchor(trailer, '<span aria-hidden="true">▶</span> 예고편', "trailer",
+                     f"예고편 · {identity}") if trailer else ""
     rating = film.get("imdb")
     score = f'<span class="score">&#9733; <b>{float(rating):.1f}</b> IMDb</span>' if rating else ""
     details = [str(film["year"]) if film["year"] else "", " / ".join(film["genres"][:4]),
@@ -58,11 +61,13 @@ def card(film, index, reason):
             url = safe(link, "www.justwatch.com", "kinolights.com")
             suffix = " 정보"
         if url:
-            links.append(anchor(url, f'<i class="{color}">{label}</i>{name}{suffix}', "watch"))
+            links.append(anchor(url, f'<i class="{color}">{label}</i>{name}{suffix}', "watch",
+                                f"{name}{suffix} · {identity}"))
     for source in film["sources"]:
         url = safe(source, "www.justwatch.com", "kinolights.com")
         if url:
-            sources.append(anchor(url, "JustWatch ↗" if "justwatch.com/" in url else "키노라이츠 ↗"))
+            provider = "JustWatch" if "justwatch.com/" in url else "키노라이츠"
+            sources.append(anchor(url, f"{provider} ↗", accessible=f"{provider} · {identity}"))
     text = escape(reason or "구독 중인 " + ", ".join(services) + "에서 볼 수 있어요.")
     return f"""
     <article data-services="{'|'.join(services)}">
@@ -93,7 +98,7 @@ def save_page(entries, heading, checked, warnings):
     <nav aria-label="구독 서비스"><button type="button" aria-pressed="true">전체</button>{filters}</nav></div>
     <div hidden class="tools">
       <span id="hint" role="status"></span>
-      <button id="reset">목록으로</button><button id="compare" disabled>두 편 비교</button>
+      <button id="home" hidden>목록으로</button><button id="reset">목록으로</button><button id="compare" disabled>두 편 비교</button>
     </div>
     <main>{cards}</main>
     <footer><output aria-live="polite">{len(entries)}편</output> · 한국 구독 기준

@@ -84,6 +84,8 @@ class CardTests(unittest.TestCase):
         html = Path(result["path"]).read_text("utf8")
         self.assertIn("<strong>02</strong>", html)
         self.assertNotIn("<strong>03</strong>", html)
+        for year in (2001, 2020):
+            self.assertIn(f'aria-label="티빙 · 달 ({year})"', html)
 
     @patch("movies.justwatch", return_value=[sample(2001), sample(2020)])
     def test_comparison_controls(self, lookup):

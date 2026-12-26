@@ -20,18 +20,30 @@ def check(page, url):
         toggles.nth(0).click()
         toggles.nth(2).click()
         assert toggles.nth(1).is_disabled()
-        page.locator("#compare").click()
+        page.keyboard.press("Tab")
+        assert page.locator(".quick:focus-visible").count() == 1
+        assert page.get_by_role("button", name="두 편 비교 바로가기", exact=True).count() == 1
+        page.keyboard.press("Enter")
         assert page.locator("article:visible strong").all_text_contents() == ["01", "03"]
         assert "상영시간 미확인" in page.locator("main").inner_text()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.get_by_role("button", name="3번 달 2020 선택").click()
         assert page.locator("article:visible strong").all_text_contents() == ["03"]
+        page.keyboard.press("Tab")
+        assert page.locator("#home:focus").count() == 1
+        page.keyboard.press("Enter")
+        assert page.locator('.toggle[aria-pressed=true]').count() == 2
+        page.locator("#compare").click()
+        page.get_by_role("button", name="3번 달 2020 선택").click()
         page.locator("#reset").click()
         page.locator("#reset").click()
         page.get_by_role("button", name="티빙", exact=True).click()
         assert page.locator("article:visible").count() == 2
         assert not page.locator('.toggle[aria-pressed=true]').count()
         assert page.locator("#compare").is_disabled()
+        assert not page.locator(".quick").count()
+        for year in (1984, 2020):
+            assert page.get_by_role("link", name=f"티빙 정보 · 달 ({year})", exact=True).count() == 1
         print(width, "OK")
 
 
