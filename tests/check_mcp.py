@@ -1,6 +1,7 @@
 """Run against the real stdio transport. Add --live for network checks."""
 import asyncio
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import sys
 
 from mcp import ClientSession, StdioServerParameters
@@ -9,8 +10,9 @@ from mcp.client.stdio import stdio_client
 ROOT = Path(__file__).resolve().parents[1]
 
 
-async def main():
-    params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "server.py")])
+async def main(home):
+    params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "server.py")],
+                                   env={"OTT_MOVIES_HOME": home})
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
         tools = await session.list_tools()
@@ -27,6 +29,10 @@ async def main():
             return await call("find_movies", **kwargs)
 
         assert (await call("check_availability_batch", titles=["기생충"]))["status"] == "ask_subscriptions"
+        pref = await call("movie_preferences", action="update", watched=["달"], confirm=True)
+        assert pref["status"] == "saved"
+        assert (await call("movie_preferences"))["profile"]["watched"] == ["달"]
+        assert (await call("movie_preferences", action="clear", confirm=True))["status"] == "cleared"
 
         assert (await find())["status"] == "ask_subscriptions"
         assert (await find(subscriptions=["티빙"], max_minutes=0))["status"] == "invalid_filter"
@@ -59,4 +65,5 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    with TemporaryDirectory() as home:
+        asyncio.run(main(home))

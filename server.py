@@ -6,6 +6,7 @@ from mcp.server.fastmcp import FastMCP
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "skills" / "ott-movies" / "scripts"))
 from movies import QUESTION, check_availability_batch, find_movies, movie_options
+from preferences import movie_preferences
 
 mcp = FastMCP(
     "ott-movies",
@@ -16,6 +17,7 @@ mcp = FastMCP(
 mcp.tool()(movie_options)
 mcp.tool()(find_movies)
 mcp.tool()(check_availability_batch)
+mcp.tool()(movie_preferences)
 
 
 @mcp.prompt()
