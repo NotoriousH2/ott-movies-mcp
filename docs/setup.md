@@ -21,7 +21,8 @@ cd ott-movies-mcp
 에이전트의 사용자 또는 프로젝트 스킬 폴더에 [ott-movies](../skills/ott-movies) 폴더 전체를 복사합니다.
 
 - 이미 설치한 경우 복사 생략
-- `ott-movies` 안에 `SKILL.md`와 `scripts/`가 있는지 확인
+- `ott-movies` 안에 `SKILL.md`와 `scripts/` 전체가 있는지 확인
+- 추천 화면에 필요한 `scripts/cards.py`와 `scripts/cards.html` 확인
 
 스킬만 설치할 때는 서버 등록을 생략하고 [재시작](#2-재시작) 단계로 이동합니다.
 
@@ -159,3 +160,17 @@ python skills/ott-movies/scripts/movies.py --subscriptions 왓챠 티빙 --genre
 
 `movies`의 각 항목에서 상영시간과 시청 링크를 확인합니다.
 [응답 상태](mcp.md#5-응답-상태-확인하기)는 `status`에 표시됩니다.
+
+## 추천 화면 열기
+
+스킬 폴더에서 다음 명령을 실행합니다.
+
+```sh
+python scripts/movies.py --subscriptions 왓챠 티빙 --director 봉준호 --actor 송강호 --compact
+python scripts/movies.py --subscriptions 왓챠 티빙 --cards --titles 기생충 괴물 --years 2019 2006
+```
+
+첫 번째 명령은 크레딧을 확인합니다.
+두 번째 명령은 구독에 포함된 작품으로 HTML 파일을 만듭니다.
+`path`에 표시된 파일을 브라우저에서 엽니다.
+제목마다 다른 추천 이유를 표시하려면 `--reasons "첫 번째 이유" "두 번째 이유"`를 추가하세요.
