@@ -62,10 +62,17 @@ Check for `ask_subscriptions`, then tell the agent which services you use.
 ## Try a movie night
 
 ```text
-I subscribe to Netflix, Watcha and TVING in Korea.
-Check La La Land, Whiplash and Begin Again. Make a movie card page for the titles
-I can watch and explain what kind of mood each film suits.
+Movies where the line between dreams and reality gets blurry
 ```
+
+If the agent already knows your subscriptions, that one line is enough.
+Otherwise it asks which services you use. For this example, the answer was Netflix,
+Watcha and TVING in Korea.
+
+The agent picks candidates that fit the mood, verifies subscription availability and
+explains its choices. This run turned up Inception, Mulholland Drive and Perfect Blue.
+The agent supplies the movie titles and card heading. In a local session, it includes
+a link to the cards by default. Ask for text only to skip the file.
 
 <img width="100%" alt="Filtering the shortlist by service" src="docs/assets/demo.gif">
 
@@ -74,6 +81,8 @@ See the [desktop](docs/assets/desktop.png) and [mobile](docs/assets/mobile.png) 
 The demo uses [JustWatch Korea](https://www.justwatch.com/kr) results from December 26, 2026.
 
 ## Search from the skill folder
+
+These commands show what the agent can run after interpreting a request. The CLI uses structured filters and titles.
 
 ```sh
 python scripts/movies.py --subscriptions Netflix TVING --director "Bong Joon-ho" --actor "Song Kang-ho"
