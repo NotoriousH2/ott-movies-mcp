@@ -181,6 +181,17 @@ python tests/check_standalone.py
 
 캐시를 비운 뒤 임시 프로필에 저장한 구독 정보가 유지되는지 확인합니다.
 
+## 스킬 배포 파일 만들기
+
+저장소 루트에서 배포할 커밋을 확인합니다. 작업 폴더의 `LICENSE`는 해당 커밋과 같아야 합니다.
+
+```sh
+git -c core.autocrlf=false archive --format=zip --prefix=ott-movies/ --add-file=LICENSE --output=ott-movies-skill.zip HEAD:skills/ott-movies
+```
+
+새 폴더에 압축을 풀고 `ott-movies`에서 `python -S scripts/movies.py`를 실행합니다.
+버전과 구독 질문을 확인합니다.
+
 ## 명령행에서 실행하기
 
 Python CLI는 독립적으로 사용할 수 있습니다.
