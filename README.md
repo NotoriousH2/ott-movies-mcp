@@ -1,3 +1,5 @@
+<img width="100%" alt="OTT Movies MCP + Skill" src="docs/assets/banner.png">
+
 # OTT Movies MCP
 
 구독 중인 OTT에서 볼 수 있는 영화를 검색하고 추천하는 MCP 서버와 에이전트 스킬입니다.
@@ -101,6 +103,10 @@ ott-movies 스킬로 오늘 저녁에 볼 영화 세 편 추천해 줘.
 조회 결과는 로컬에 최대 80건 저장하며 10분 동안 재사용합니다.
 
 ## 개발 문서
+
+<img width="100%" alt="스킬과 MCP의 검색 구조" src="docs/assets/architecture.svg">
+
+스킬과 로컬 MCP 서버는 같은 Python 검색 코드를 사용합니다.
 
 | 구성 요소 | 기능 | 문서 |
 | --- | --- | --- |

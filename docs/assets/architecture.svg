@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="352" viewBox="0 0 1040 352" role="img" aria-labelledby="title desc">
+  <title id="title">OTT Movies architecture</title>
+  <desc id="desc">An agent runs either the skill CLI or a local MCP server. Both use one Python engine for public catalogs, optional local preferences and results.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path fill="#ff735c" d="M0 0L6 3L0 6Z"/></marker>
+  </defs>
+  <rect width="1040" height="352" rx="26" fill="#100f17"/>
+  <g stroke="#ff735c" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M186 176h28V110h34"/><path d="M186 176h28V242h34"/>
+    <path d="M442 110h31v66h30"/><path d="M442 242h31v-66h30"/>
+    <path d="M706 176h38V76h37"/><path d="M706 176h75"/>
+    <path d="M706 176h38v100h37"/>
+  </g>
+  <g stroke="#3c3948" fill="#201f29">
+    <rect x="28" y="129" width="158" height="94" rx="14"/>
+    <rect x="248" y="63" width="194" height="94" rx="14"/>
+    <rect x="248" y="195" width="194" height="94" rx="14"/>
+    <rect x="503" y="111" width="203" height="130" rx="14" fill="#3a1a1a" stroke="#ff735c"/>
+    <rect x="781" y="34" width="231" height="84" rx="14"/>
+    <rect x="781" y="134" width="231" height="84" rx="14"/>
+    <rect x="781" y="234" width="231" height="84" rx="14"/>
+  </g>
+  <g fill="#faf6ef" text-anchor="middle" font-family="Arial,sans-serif">
+    <g font-weight="700" font-size="21">
+      <text x="107" y="171">AI agent</text><text x="345" y="105">Skill CLI</text>
+      <text x="345" y="237">MCP server</text><text x="605" y="169">OTT Movies</text>
+      <text x="896" y="72">Public catalogs</text><text x="896" y="172">Local data</text>
+      <text x="896" y="272">Results</text>
+    </g>
+    <g fill="#c8c6d2" font-size="16">
+      <text x="107" y="198">Subscriptions</text><text x="345" y="132">Python 3.10+</text>
+      <text x="345" y="264">Local stdio</text><text x="605" y="199" fill="#ffac98">Shared Python logic</text>
+      <text x="896" y="98">JustWatch / Kinolights</text><text x="896" y="198">Cache / optional profile</text>
+      <text x="896" y="298">JSON / HTML cards</text>
+    </g>
+  </g>
+</svg>
