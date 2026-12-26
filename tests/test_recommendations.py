@@ -1,0 +1,73 @@
+"""Deterministic checks of agent-selected candidates, without live catalogs or an LLM."""
+import os
+import re
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts"))
+from catalog import movie
+from movies import find_movies, check_availability_batch, create_movie_page
+
+
+def film(title, year, minutes, genres, score, provider="tvk"):
+    return movie(title, None, year, minutes, genres, "", score,
+                 {provider: None} if provider else {}, "https://www.justwatch.com/kr/sample")
+
+
+CATALOG = [
+    film("기억의 방", 2000, 115, ["SF"], 9),
+    film("기억의 방", 2020, 118, ["SF", "드라마"], 8),
+    film("한밤", 2021, 100, ["SF", "공포"], 9),
+    film("장거리", 2019, 121, ["SF"], 9),
+    film("달빛", 2012, 120, ["드라마"], 7),
+    film("밤바다", 2014, None, ["드라마"], 8),
+    film("별길", 2015, 92, ["코미디"], 8),
+    film("상점", 2025, 98, ["SF"], 10, None),
+]
+TITLES = list(dict.fromkeys(m["title"] for m in CATALOG))
+CASES = [
+    ("꿈 같은 영화, 공포는 빼고 두 시간 이내", dict(genres=["SF"], avoid_genres=["공포"], max_minutes=120),
+     [("기억의 방", 2000), ("기억의 방", 2020)]),
+    ("2000년판은 봤어. 리메이크는 괜찮아", dict(watched=["기억의 방 (2000)"], genres=["SF"]),
+     [("한밤", 2021), ("장거리", 2019), ("기억의 방", 2020)]),
+    ("두 시간 안에 끝나는 드라마", dict(genres=["드라마"], max_minutes=120),
+     [("기억의 방", 2020), ("달빛", 2012)]),
+    ("코미디는 이미 본 별길 빼고", dict(genres=["코미디"], watched=["별길"]), []),
+    ("2012년부터 2015년 사이 코미디", dict(genres=["코미디"], min_year=2012, max_year=2015),
+     [("별길", 2015)]),
+]
+
+
+class RecommendationCases(unittest.TestCase):
+    @patch("catalog.fetch", side_effect=AssertionError("external lookup"))
+    @patch("movies.justwatch", return_value=CATALOG)
+    def test_constraints_and_order(self, lookup, network):
+        for request, filters, expected in CASES:
+            with self.subTest(request=request), TemporaryDirectory() as home, patch.dict(
+                    os.environ, OTT_MOVIES_HOME=home):
+                args = dict(subscriptions=["티빙"], **filters)
+                found = find_movies(**args)
+                actual = [(m["title"], m["year"]) for m in found["movies"]]
+                self.assertEqual(actual, expected)
+                batch = check_availability_batch(TITLES, recommendation=True, **args)
+                pairs = [(m["title"], m["year"]) for r in batch["results"] for m in r["movies"]]
+                self.assertCountEqual(pairs, expected)
+                self.assertEqual(found["status"], "ok" if expected else "no_match")
+                for m in found["movies"]:
+                    self.assertEqual(list(m["streaming"]), ["티빙"])
+                if expected:
+                    rejected = [(m["title"], m["year"]) for m in CATALOG
+                                if (m["title"], m["year"]) not in expected]
+                    candidates = (expected + rejected)[:6]
+                    page = create_movie_page([t for t, _ in candidates], years=[y for _, y in candidates], **args)
+                    self.assertEqual(page["status"], "partial")
+                    self.assertEqual(page["titles"], [t for t, _ in expected])
+                    html = Path(page["path"]).read_text("utf8")
+                    actual = re.findall(r'<h2>([^<]+)</h2>\s*<div class="meta">(\d{4})', html)
+                    self.assertEqual([(t, int(y)) for t, y in actual], expected)
+                else:
+                    self.assertEqual(create_movie_page(["별길"], **args)["status"], "no_match")
+                    self.assertFalse((Path(home) / "pages").exists())
