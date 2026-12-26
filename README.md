@@ -13,15 +13,33 @@
 
 ## 프롬프트로 시작하기
 
-아래 프롬프트를 Codex에 붙여 넣으세요.
+### 1. 설치
+
+Codex에 아래 프롬프트를 붙여 넣으세요.
 
 ```text
 https://github.com/NotoriousH2/ott-movies-mcp/blob/main/docs/setup.md
-이 가이드에 따라 ott-movies 스킬과 MCP 서버를 설정해 줘.
-이미 설치된 항목은 그대로 사용해 줘.
-내가 구독하는 OTT를 물어보고 답을 들은 뒤, 추가 결제 없이 볼 영화 세 편을 추천해 줘.
-지금 find_movies를 쓸 수 없으면 가이드의 명령행 검색을 사용해 줘.
+가이드의 1단계에 따라 ott-movies 스킬을 설치하고 MCP 서버를 등록해 줘.
+이미 설치된 항목은 그대로 사용해 줘. 등록 상태를 확인한 뒤 여기서 멈춰 줘.
 ```
+
+### 2. 재시작
+
+설치가 끝나면 Codex를 완전히 종료하고 다시 실행하세요.
+새 대화를 엽니다.
+
+### 3. 연결 테스트
+
+새 대화에 아래 프롬프트를 붙여 넣으세요.
+
+```text
+ott-movies MCP 서버의 find_movies 도구를 빈 인자 {}로 호출해 줘.
+반환된 status와 question을 보여 줘.
+도구를 호출할 수 없으면 다른 방법으로 검색하지 말고 오류를 알려 줘.
+```
+
+도구 호출 기록에서 `status`가 `ask_subscriptions`인지 확인하세요.
+구독 중인 서비스를 답하고 영화를 추천받으세요.
 
 ## 사용 예시
 
@@ -57,10 +75,10 @@ $ott-movies 오늘 저녁에 볼 영화 세 편 추천해 줘.
 
 | 구성 요소 | 기능 | 문서 |
 | --- | --- | --- |
-| [Codex 스킬](skills/ott-movies/SKILL.md) | 대화에서 검색 조건을 추출하고 추천 이유 작성 | [스킬 설치](docs/setup.md#2-codex-스킬-설치하기) |
+| [Codex 스킬](skills/ott-movies/SKILL.md) | 대화에서 검색 조건을 추출하고 추천 이유 작성 | [스킬 설치](docs/setup.md#1-설치) |
 | [MCP 서버](server.py) | 구독 서비스별 영화 검색과 추천 후보 정렬 | [도구 호출과 응답](docs/mcp.md) |
-| [Python CLI](skills/ott-movies/scripts/movies.py) | Python 표준 라이브러리로 영화 검색 | [명령행 실행](docs/setup.md#1-명령행에서-실행하기) |
-| [테스트](tests) | 영화 필터와 MCP 연결 검증 | [테스트 실행](docs/setup.md#4-테스트-실행하기) |
+| [Python CLI](skills/ott-movies/scripts/movies.py) | Python 표준 라이브러리로 영화 검색 | [명령행 실행](docs/setup.md#명령행에서-실행하기) |
+| [테스트](tests) | 영화 필터와 MCP 연결 검증 | [개발자 테스트](docs/setup.md#개발자-테스트) |
 
 ## 라이선스
 
