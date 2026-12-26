@@ -88,6 +88,9 @@ python scripts/movies.py --subscriptions 티빙 왓챠 --director 봉준호 --ac
 JustWatch는 60편씩 조회합니다. 신규 등록작은 날짜마다 같은 페이지를 조회합니다.
 `limit`은 각 페이지에서 선별할 편수입니다. 앞서 소개한 제목과 연도는 중복해서 추천하지 않습니다.
 
+후보가 많으면 `find_movies`나 `check_availability_batch`에 `compact=true`를 전달합니다.
+명령행에서는 `--compact`를 사용합니다. 줄거리와 대체 제목이 필요하면 이 옵션을 생략합니다.
+
 ## 3. 스크립트로 검색하기
 
 스킬만 설치했거나 사용자가 명령행 실행을 요청한 경우 스킬 폴더에서 Python 3.10 이상으로 실행합니다.

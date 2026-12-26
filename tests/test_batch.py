@@ -25,6 +25,15 @@ class BatchTests(unittest.TestCase):
         self.assertEqual([r["status"] for r in out["results"]], ["ok", "no_match", "ok"])
         self.assertEqual([m["year"] for m in out["results"][0]["movies"]], [2001, 2020])
 
+    @patch("movies.justwatch")
+    def test_compact(self, fetch):
+        fetch.return_value = [movie("별", "Star", 2020, 90, [], "줄거리", 7, {"tvk": None}, "source")]
+        out = batch(["Star"], ["티빙"], compact=True)["results"][0]["movies"][0]
+        self.assertNotIn("overview", out)
+        self.assertEqual(out["sources"], ["source"])
+        self.assertEqual(out["streaming"], {"티빙": "source"})
+        self.assertEqual(out["match"], "exact")
+
     def test_partial(self):
         def lookup(codes, title, *args):
             if title == "별":

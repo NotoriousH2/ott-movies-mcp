@@ -51,6 +51,11 @@ async def main(home):
                            subscriptions=["티빙", "왓챠", "넷플릭스"])
         assert batch["results"][0]["movies"] and batch["results"][0] == batch["results"][2]
         print("Batch", [(r["query"], r["status"]) for r in batch["results"]])
+        selected = await find(subscriptions=["티빙", "넷플릭스", "왓챠"], director="봉준호",
+                              actor="송강호", compact=True)
+        assert any(f["title"] == "기생충" and "overview" not in f and f["matched_people"]
+                   for f in selected["movies"])
+        assert (await find(subscriptions=["넷플릭스"], page=2))["movies"]
         for window in ("new", "ending"):
             updates = await find(subscriptions=["넷플릭스"], window=window, days=3)
             print(window, updates["status"], [(m["title"], m["dates"]) for m in updates["movies"]])
