@@ -2,7 +2,7 @@
 from catalog import SERVICES, exact_details
 
 
-def summarize(output, recommendation, min_year=None, max_year=None):
+def summarize(output, recommendation, min_year=None, max_year=None, *, filtered=False):
     rows = output["results"]
     result = dict(status=output["status"], KR=rows[0]["checked"], movies=[])
     for row in rows:
@@ -37,14 +37,15 @@ def summarize(output, recommendation, min_year=None, max_year=None):
         info = exact_details(first["query"], with_offers=True)
         if info["status"] == "ok":
             result["identity_only"] = [[m["title"], m["year"], m["source"]] for m in info["movies"]]
-            if len(info["movies"]) == 1 and "쿠팡플레이" not in first["subscriptions"]:
+            if not filtered and len(info["movies"]) == 1 and "쿠팡플레이" not in first["subscriptions"]:
                 film = info["movies"][0]
                 offers = film.get("offers")
                 codes = {code for code, service in SERVICES.items() if service[0] in first["subscriptions"]}
                 if (isinstance(film["year"], int) and (min_year or 1800) <= film["year"] <= (max_year or 2200)
                         and offers and len(codes) == len(first["subscriptions"])
-                        and all(isinstance(code, str) and code and isinstance(mode, str) and mode
-                                and (code not in codes or mode in {"RENT", "BUY"}) for code, mode in offers)):
+                        and all(isinstance(code, str) and code.strip() and isinstance(mode, str) and mode.strip()
+                                and (code.strip().casefold() not in codes or mode in {"RENT", "BUY"})
+                                for code, mode in offers)):
                     result["not_listed"] = first["subscriptions"]
         elif info["status"] == "unavailable":
             result["details_failed"] = True

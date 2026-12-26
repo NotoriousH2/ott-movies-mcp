@@ -37,6 +37,9 @@ class Brief(unittest.TestCase):
         self.assertIn("offers(", json.loads(fetch.call_args.args[1])["query"])
         for opts in [dict(offers=None), dict(offers=[]), dict(offers=[offer]),
                      dict(offers=[rental], years=(1990, 2020)), dict(offers=[rental], max_year=2010),
+                     dict(offers=[rental], director="Bob"), dict(offers=[rental], max_minutes=90),
+                     dict(offers=[dict(offer, package={"shortName": "  TVK "})]),
+                     dict(offers=[dict(offer, package={"shortName": "   "})]),
                      dict(offers=[dict(rental, monetizationType="UNKNOWN")]), dict(offers=[None])]:
             self.assertNotIn("not_listed", run(**opts))
 
