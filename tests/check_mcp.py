@@ -47,6 +47,7 @@ async def main(home):
         assert followup in result.messages[0].content.text
         for instructions in (init.instructions, result.messages[0].content.text):
             assert "카드 번호" in instructions and "한 편" in instructions and "필수 조건" in instructions
+            assert "review.needs_overview" in instructions and "review.needs_year" in instructions
 
         async def call(name, **kwargs):
             result = await session.call_tool(name, kwargs)
@@ -101,6 +102,9 @@ async def main(home):
         picks = [m for row in candidates["results"] for m in row["movies"]
                  if m.get("overview") and m["year"] and m["streaming"]][:3]
         assert picks
+        reviewed = await call("check_availability_batch", subscriptions=services,
+                              titles=[picks[0]["title"]], recommendation=True, compact=True)
+        assert picks[0]["shown_key"] in reviewed["review"]["needs_overview"]
         cards = await call("create_movie_page", subscriptions=services,
                            titles=[m["title"] for m in picks], years=[m["year"] for m in picks])
         assert cards["titles"] == [m["title"] for m in picks]
