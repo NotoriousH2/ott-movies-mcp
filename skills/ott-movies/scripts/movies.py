@@ -441,7 +441,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                                           for f in row.get("movies", [])
                                           if not f.get("year") or len(row["movies"]) > 1)),
         )
-    return summarize(output, recommendation) if brief else output
+    return summarize(output, recommendation, min_year, max_year) if brief else output
 
 
 def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,

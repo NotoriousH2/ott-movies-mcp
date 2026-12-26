@@ -163,6 +163,8 @@ python scripts/movies.py --subscriptions 티빙 --prefer-genres 코미디 --excl
 `next`에 제목과 페이지 번호가 있으면 그 제목만 같은 조건에서 이어서 조회합니다.
 왓챠의 `conflict`는 공식 서비스 중단 표시이며 `unknown`은 확인 실패입니다.
 `identity_only`에 표시된 영화는 작품 정보만 확인했습니다.
+`not_listed`에 서비스가 있으면 해당 연도 작품의 구독 상품이 목록에 표시되지 않았다고 답합니다.
+사용자가 찾는 개봉연도와 다르면 같은 제목으로 다음 페이지를 확인합니다.
 카드가 모두 저장되면 `brief=true`에서 상태와 경로만 반환합니다. 번호는 입력 순서대로 부여합니다.
 
 후보가 많으면 `find_movies`나 `check_availability_batch`에 `compact=true`를 전달합니다.

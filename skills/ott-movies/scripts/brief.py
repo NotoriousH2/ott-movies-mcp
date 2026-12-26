@@ -1,8 +1,8 @@
 """Present exact-title checks without repeating the search context for every film."""
-from catalog import movie_details
+from catalog import SERVICES, exact_details
 
 
-def summarize(output, recommendation):
+def summarize(output, recommendation, min_year=None, max_year=None):
     rows = output["results"]
     result = dict(status=output["status"], KR=rows[0]["checked"], movies=[])
     for row in rows:
@@ -34,9 +34,18 @@ def summarize(output, recommendation):
     first = rows[0]
     if (not recommendation and len(rows) == 1 and not first.get("watcha") and first["page"] == 1
             and first["status"] == "no_match" and any(s != "쿠팡플레이" for s in first["subscriptions"])):
-        info = movie_details(first["query"])
+        info = exact_details(first["query"], with_offers=True)
         if info["status"] == "ok":
             result["identity_only"] = [[m["title"], m["year"], m["source"]] for m in info["movies"]]
+            if len(info["movies"]) == 1 and "쿠팡플레이" not in first["subscriptions"]:
+                film = info["movies"][0]
+                offers = film.get("offers")
+                codes = {code for code, service in SERVICES.items() if service[0] in first["subscriptions"]}
+                if (isinstance(film["year"], int) and (min_year or 1800) <= film["year"] <= (max_year or 2200)
+                        and offers and len(codes) == len(first["subscriptions"])
+                        and all(isinstance(code, str) and code and isinstance(mode, str) and mode
+                                and (code not in codes or mode in {"RENT", "BUY"}) for code, mode in offers)):
+                    result["not_listed"] = first["subscriptions"]
         elif info["status"] == "unavailable":
             result["details_failed"] = True
     return result

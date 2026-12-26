@@ -238,21 +238,26 @@ def movie_details(title: str, year: int | None = None) -> dict[str, Any]:
     return result
 
 
-def exact_details(title, year=None):
+def exact_details(title, year=None, *, with_offers=False):
     if not key(title) or len(title) > 160 or (year is not None and not 1800 <= year <= 2200):
         return dict(status="invalid_filter", message="제목과 개봉연도를 확인하세요.")
     where = {"objectTypes": ["MOVIE"], "searchQuery": title.strip()}
     if year:
         where["releaseYear"] = {"min": year, "max": year}
-    body = json.dumps({"query": DETAILS_QUERY, "variables": {"where": where}}).encode()
+    query = DETAILS_QUERY
+    if with_offers:
+        query = query.replace("objectType\n", """objectType
+        offers(country: KR, platform: WEB) { monetizationType package { shortName } }
+""")
+    body = json.dumps({"query": query, "variables": {"where": where}}).encode()
     try:
-        matches = cached(today().encode() + body, lambda: _details(body, title, year))
+        matches = cached(today().encode() + body, lambda: _details(body, title, year, with_offers))
     except CATALOG_ERRORS:
         return dict(status="unavailable", movies=[], message="JustWatch 상세 정보를 확인할 수 없습니다.")
     return dict(status="ok" if matches else "no_match", movies=matches, checked=today(), region="KR")
 
 
-def _details(body, title, year):
+def _details(body, title, year, with_offers=False):
     matches = []
     try:
         result = json.loads(fetch("https://apis.justwatch.com/graphql", body))
@@ -283,6 +288,9 @@ def _details(body, title, year):
                 imdb=(info.get("scoring") or {}).get("imdbScore"), ids=info.get("externalIds") or {},
                 directors=list(dict.fromkeys(directors)), cast=cast[:10],
                 source="https://www.justwatch.com" + path, **media(info)))
+            if with_offers and isinstance(node.get("offers"), list):
+                matches[-1]["offers"] = [(o["package"]["shortName"], o["monetizationType"])
+                                         for o in node["offers"]]
     except CATALOG_ERRORS as exc:
         raise ValueError("Invalid movie details") from exc
     return matches
