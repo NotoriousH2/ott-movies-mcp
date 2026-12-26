@@ -1,5 +1,6 @@
 """Run against the real stdio transport. Add --live for network checks."""
 import asyncio
+import inspect
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import sys
@@ -8,6 +9,20 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import server
+
+
+def check_signature(name, schema):
+    parameters = inspect.signature(getattr(server, name)).parameters
+    assert set(schema["properties"]) == set(parameters), name
+    for key, param in parameters.items():
+        spec = schema["properties"][key]
+        if param.default is inspect.Parameter.empty:
+            assert key in schema.get("required", []), (name, key)
+        else:
+            assert key not in schema.get("required", []), (name, key)
+            assert spec.get("default") == param.default, (name, key)
 
 
 async def check_private(home):
@@ -33,6 +48,8 @@ async def main(home):
         assert {"movie_options", "find_movies", "check_availability_batch", "create_movie_page",
                 "movie_preferences", "movie_cache", "movie_details"} <= names
         schemas = {t.name: t.inputSchema for t in tools.tools}
+        for name, schema in schemas.items():
+            check_signature(name, schema)
         assert schemas["find_movies"]["properties"]["title"]["type"] == "string"
         assert schemas["check_availability_batch"]["required"] == ["titles"]
         assert schemas["find_movies"]["properties"]["window"]["anyOf"][0]["enum"] == ["new", "ending"]
