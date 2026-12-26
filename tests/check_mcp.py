@@ -63,6 +63,7 @@ async def main(home):
         assert {"recommendation", "use_profile", "page"} <= fields["check_availability_batch"]
         assert {"watched", "max_minutes", "avoid_genres"} <= fields["create_movie_page"]
         assert all("brief" in fields[k] for k in ("check_availability_batch", "create_movie_page"))
+        assert all({"brief", "clues"} <= fields[k] for k in ("check_availability_batch", "find_movies"))
         assert (await session.get_prompt("movie_night")).messages
         theme = "꿈과 현실의 경계가 모호한 영화"
         prompt = await session.get_prompt("movie_night", arguments={"theme": theme})
@@ -103,6 +104,8 @@ async def main(home):
                              recommendation=True, max_minutes=0)
         assert invalid["status"] == "invalid_filter"
         assert (await find())["status"] == "ask_subscriptions"
+        assert (await find(brief=True))["status"] == "ask_subscriptions"
+        assert (await find(brief=True, clues=["꿈"], compact=True))["status"] == "invalid_filter"
         assert (await call("movie_details", title=" "))["status"] == "invalid_filter"
         assert (await call("movie_cache"))["entries"] == 0
         assert (await find(subscriptions=["티빙"], max_minutes=0))["status"] == "invalid_filter"

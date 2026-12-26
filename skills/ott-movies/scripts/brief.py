@@ -2,6 +2,24 @@
 from catalog import SERVICES, exact_details
 
 
+def movie_row(film, plot):
+    fields = [film["shown_key"], film.get("minutes"), film["streaming"]]
+    if plot:
+        text = film.get("overview") or ""
+        fields.append(text + ("…" if film.get("overview_truncated") else ""))
+    return fields
+
+
+def discovery(output):
+    """Keep pagination and all failure states, with facts in movie order."""
+    movies = output.pop("movies")
+    output["movies"] = [movie_row(f, True) for f in movies]
+    if movies:
+        keys = ("genres", "match", "dates", "matched_people", "certification_kr")
+        output["facts"] = [{k: f[k] for k in keys if f.get(k)} for f in movies]
+    return output
+
+
 def summarize(output, recommendation, min_year=None, max_year=None, *, filtered=False):
     rows = output["results"]
     result = dict(status=output["status"], KR=rows[0]["checked"], movies=[])
@@ -20,13 +38,9 @@ def summarize(output, recommendation, min_year=None, max_year=None, *, filtered=
             result.setdefault("next", {})[query] = row["next_page"]
         for film in row["movies"]:
             name = film["shown_key"]
-            fields = [name, film.get("minutes"), film["streaming"]]
             if query != film["title"]:
                 result.setdefault("aliases", {}).setdefault(query, []).append(name)
-            if recommendation:
-                plot = film.get("overview") or ""
-                fields.append(plot + ("…" if film.get("overview_truncated") else ""))
-            result["movies"].append(fields)
+            result["movies"].append(movie_row(film, recommendation))
     review = {key: val for key, val in output.get("review", {}).items() if val}
     if review:
         result["review"] = review

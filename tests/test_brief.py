@@ -9,7 +9,7 @@ import os
 
 scripts = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts"
 sys.path.insert(0, str(scripts))
-from movies import check_availability_batch as batch, create_movie_page
+from movies import check_availability_batch as batch, create_movie_page, find_movies
 from catalog import movie, Page
 
 
@@ -18,6 +18,25 @@ def film(year=2020):
 
 
 class Brief(unittest.TestCase):
+    @patch("movies.justwatch", return_value=Page([film(), film(1999)], True))
+    def test_discovery_pages(self, lookup):
+        opts = dict(subscriptions=["티빙"], title="Moon", limit=1)
+        full = find_movies(**opts)
+        out = find_movies(**opts, brief=True)
+        self.assertEqual(out["movies"][0], ["달 (2020)", 90, {"티빙": "https://tving.com/m"},
+                                            full["movies"][0]["overview"] + "…"])
+        self.assertEqual(out["facts"], [{"match": "exact", "genres": ["SF"]}])
+        for k in ("checked", "subscriptions", "next_offset", "next_page", "page", "warnings", "status"):
+            self.assertEqual(full[k], out[k])
+        self.assertEqual(find_movies(**opts, brief=True, compact=True, offset=1)["movies"][0][3], "")
+
+    @patch("movies.justwatch", side_effect=TimeoutError)
+    def test_discovery_failure(self, lookup):
+        out = find_movies(["티빙"], brief=True)
+        self.assertEqual(out["status"], "unavailable")
+        self.assertTrue(out["warnings"])
+        self.assertEqual(out["movies"], [])
+
     @patch("movies.justwatch", return_value=[film()])
     def test_comma_services(self, lookup):
         out = batch(["달"], ["넷플, 티빙", "넷플릭스 광고형，티빙"], brief=True)
