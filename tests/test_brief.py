@@ -18,13 +18,38 @@ def film(year=2020):
 
 
 class Brief(unittest.TestCase):
+    @patch.dict(os.environ, OTT_MOVIES_CACHE="0")
+    @patch("movies.justwatch", return_value=Page([], True))
+    @patch("catalog.fetch")
+    def test_verify_missing_offer(self, fetch, lookup):
+        def run(offers, years=(2020,), **opts):
+            edges = [dict(node=dict(objectType="MOVIE", content=dict(
+                title="달", originalReleaseYear=y, fullPath="/kr/movie/moon"), offers=offers)) for y in years]
+            fetch.return_value = json.dumps(dict(data=dict(popularTitles=dict(edges=edges))))
+            return batch(["달"], ["티빙"], brief=True, **opts)
+
+        rental = dict(package=dict(shortName="tvk"), monetizationType="RENT")
+        offer = dict(rental, monetizationType="FLATRATE")
+        out = run([rental])
+        self.assertEqual(out["not_listed"], ["티빙"])
+        self.assertEqual(out["next"], {"달": 2})
+        self.assertEqual(out["movies"], [])
+        self.assertIn("offers(", json.loads(fetch.call_args.args[1])["query"])
+        for opts in [dict(offers=None), dict(offers=[]), dict(offers=[offer]),
+                     dict(offers=[rental], years=(1990, 2020)), dict(offers=[rental], max_year=2010),
+                     dict(offers=[rental], director="Bob"), dict(offers=[rental], max_minutes=90),
+                     dict(offers=[dict(offer, package={"shortName": "  TVK "})]),
+                     dict(offers=[dict(offer, package={"shortName": "   "})]),
+                     dict(offers=[dict(rental, monetizationType="UNKNOWN")]), dict(offers=[None])]:
+            self.assertNotIn("not_listed", run(**opts))
+
     @patch("movies.justwatch", return_value=[dict(film(), minutes=None)])
     def test_unknown_runtime(self, lookup):
         result = batch(["달"], ["티빙"], brief=True, compact=True)
         self.assertIsNone(result["movies"][0][1])
 
     @patch("movies.coupang", return_value=([], []))
-    @patch("brief.movie_details", side_effect=AssertionError("unexpected request"))
+    @patch("brief.exact_details", side_effect=AssertionError("unexpected request"))
     def test_coupang_only(self, details, lookup):
         with patch.dict(os.environ, OTT_MOVIES_PRIVATE="1"):
             result = batch(["달"], ["쿠팡플레이"], kinolights_ids=[345], brief=True)
@@ -51,7 +76,7 @@ class Brief(unittest.TestCase):
             self.assertEqual({k: v for k, v in original["review"].items() if v}, slim["review"])
 
     @patch("movies.justwatch", side_effect=TimeoutError)
-    @patch("brief.movie_details")
+    @patch("brief.exact_details")
     def test_failure(self, details, lookup):
         out = batch(["달"], ["티빙"], brief=True)
         self.assertEqual(out["status"], "unavailable")
@@ -76,7 +101,7 @@ class Brief(unittest.TestCase):
             self.assertIn("키노라이츠", out["warnings"]["별"][0])
 
     @patch("movies.justwatch", return_value=[])
-    @patch("brief.movie_details", return_value=dict(status="ok", movies=[dict(title="달", year=2020, source="url")]))
+    @patch("brief.exact_details", return_value=dict(status="ok", movies=[dict(title="달", year=2020, source="url")]))
     def test_no_offer(self, details, lookup):
         out = batch(["달"], ["티빙"], brief=True)
         self.assertEqual(out["identity_only"], [["달", 2020, "url"]])
