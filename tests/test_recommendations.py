@@ -64,6 +64,18 @@ class RecommendationCases(unittest.TestCase):
             rest = find_movies(["티빙"], shown=[seen])["movies"]
             self.assertEqual([f["year"] for f in rest], [2020])
 
+    @patch("movies.justwatch", return_value=CATALOG)
+    def test_one_turn_feedback(self, lookup):
+        args = dict(subscriptions=["티빙"], max_minutes=120, avoid_genres=["공포"],
+                    shown=["기억의 방 (2000)"])
+        usual = find_movies(**args)["movies"]
+        changed = find_movies(**args, prefer_genres=["코미디"])["movies"]
+        self.assertEqual(changed[0]["title"], "별길")
+        self.assertNotEqual(usual[0]["title"], "별길")
+        self.assertCountEqual(changed, usual)
+        self.assertEqual(find_movies(**args)["movies"], usual)
+        self.assertEqual(find_movies(**args, prefer_genres=["공포"])["status"], "invalid_filter")
+
     @patch("catalog.fetch", side_effect=AssertionError("external lookup"))
     @patch("movies.justwatch", return_value=CATALOG)
     def test_constraints_and_order(self, lookup, network):
