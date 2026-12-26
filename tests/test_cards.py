@@ -49,6 +49,17 @@ class CardTests(unittest.TestCase):
         self.assertEqual(out["status"], "ask_year")
         self.assertFalse((self.root / "pages").exists())
 
+    @patch("movies.justwatch", side_effect=TimeoutError)
+    def test_empty_page_distinguishes_partial_and_unavailable(self, fetch):
+        with patch("movies.coupang", return_value=([], [])):
+            out = create_movie_page(["달"], ["티빙", "쿠플"])
+            self.assertEqual(out["status"], "partial")
+            self.assertEqual(out["skipped"][0]["status"], "partial")
+            self.assertTrue(out["warnings"])
+            self.assertNotIn("path", out)
+        self.assertEqual(create_movie_page(["달"], ["티빙"])["status"], "unavailable")
+        self.assertFalse((self.root / "pages").exists())
+
     def test_cli_question(self):
         script = Path(__file__).resolve().parents[1] / "skills/ott-movies/scripts/movies.py"
         out = subprocess.check_output([sys.executable, "-S", str(script)])

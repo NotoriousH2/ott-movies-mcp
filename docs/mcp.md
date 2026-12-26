@@ -296,6 +296,7 @@ MCP 프롬프트 `movie_night`의 `theme`에도 같은 문장을 전달할 수 �
 ```
 
 영화별 구독 여부를 확인한 뒤 `path`에 HTML을 저장합니다.
+`partial`에서는 확인한 영화가 있어야 파일을 만듭니다. `path`와 `warnings`를 함께 확인합니다.
 `skipped`는 제외된 제목과 사유를 담습니다. 동명 작품만 있다면 `ask_year`를 반환합니다.
 
 기본 폴더는 서버를 실행한 기기의 `~/.ott-movies/pages`입니다.

@@ -262,6 +262,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
             prefix = key(title)[:max(3, len(key(title)) // 2)]
             films.extend(justwatch(other, prefix, *params[2:]))
         except CATALOG_ERRORS:
+            incomplete = True
             warnings.append("비슷한 제목을 추가로 조회할 수 없습니다.")
     if "cou" in codes:
         try:
@@ -269,7 +270,11 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
             if title and title.isascii() and not kinolights_ids:
                 exact = [f["title"] for f in films if key(title) in titles_of(f)]
                 if not exact:
-                    exact = [f["title"] for f in movie_details(title).get("movies", [])]
+                    translation = movie_details(title)
+                    if translation["status"] == "unavailable":
+                        incomplete = True
+                        warnings.append("쿠팡플레이 검색에 사용할 한국어 제목을 확인할 수 없습니다.")
+                    exact = [f["title"] for f in translation.get("movies", [])]
                 if len(set(exact)) == 1:
                     kino_title = exact[0]
             extra, notices = coupang(kino_title, kinolights_ids, page)
@@ -398,7 +403,9 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
         ambiguous = [dict(title=row["query"], status="ambiguous", years=[m["year"] for m in row["movies"]])
                      for row in original["results"] if len(row["movies"]) > 1]
         if ambiguous:
-            return dict(status="ask_year", skipped=ambiguous, warnings=[])
+            state = "partial" if original["status"] == "partial" else "ask_year"
+            notes = [w for r in original["results"] for w in r["warnings"]]
+            return dict(status=state, skipped=ambiguous, warnings=list(dict.fromkeys(notes)))
     batch = check_availability_batch(titles, subscriptions, kinolights_ids, use_profile,
                                      recommendation=True, genres=genres, avoid_genres=avoid_genres, watched=watched,
                                      max_minutes=max_minutes, min_year=min_year, max_year=max_year,
@@ -420,9 +427,9 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
         seen.add(identity)
         entries.append((m, reasons[i] if reasons else ""))
     if not entries:
-        state = "unavailable" if batch["status"] == "unavailable" else "no_match"
-        if any(s["status"] == "ambiguous" for s in skipped):
-            state = "ask_year"
+        state = batch["status"]
+        if state not in ("unavailable", "partial"):
+            state = "ask_year" if any(s["status"] == "ambiguous" for s in skipped) else "no_match"
         return dict(status=state, skipped=skipped, warnings=list(dict.fromkeys(warnings)))
     try:
         path = save_page(entries, heading, today(), warnings)
