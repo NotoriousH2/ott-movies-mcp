@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 from difflib import SequenceMatcher
 from unicodedata import normalize
@@ -171,6 +172,29 @@ def search_services(subscriptions):
             for part in value.replace("，", ",").split(",")]
 
 
+def excerpt(film, clues):
+    """Choose a contiguous passage. A literal hit is not a relevance verdict."""
+    text = film.pop("_synopsis", "")
+    if not text or not clues:
+        return
+    terms = {s.strip().casefold() for s in clues}
+    best = 0
+    # Keep whole sentences. Never stitch distant hits into one assertion.
+    sentences = re.split(r"(?<=[.!?。！？])\s+", text)
+    # The extra character distinguishes an exact 4096-character synopsis.
+    if len(text) > 4096:
+        sentences.pop()
+    for sentence in sentences:
+        sentence = sentence.strip()
+        if not 1 <= len(sentence) <= 160:
+            continue
+        folded = sentence.casefold()
+        score = sum(t in folded for t in terms)
+        if score > best:
+            best = score
+            film["overview"] = sentence
+
+
 def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 genres: list[str] | None = None, avoid_genres: list[str] | None = None,
                 watched: list[str] | None = None, max_minutes: int | None = None,
@@ -181,7 +205,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 director: str = "", actor: str = "", compact: bool = False,
                 offset: int = 0, shown: list[str] | None = None,
                 prefer_genres: list[str] | None = None, exclude_more: list[str] | None = None,
-                exact_only: bool = False) -> dict[str, Any]:
+                exact_only: bool = False, clues: list[str] | None = None) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
     분위기 요청은 에이전트가 해석하고 후보를 check_availability_batch로 확인합니다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
@@ -201,6 +225,9 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     next_offset이 없으면 next_page로 이동하며 offset은 0으로 되돌립니다.
     window는 신규 등록(new) 또는 종료 예정(ending)입니다. days는 오늘을 포함한 1~14일입니다.
     """
+    if clues is not None and (compact or not 1 <= len(clues) <= 5 or
+                              any(not key(c) or len(c) > 40 for c in clues)):
+        return dict(status="invalid_filter", message="줄거리 단서는 40자 이내로 1~5개 입력하고 compact를 끄세요.")
     if use_profile:
         stored = movie_preferences()
         if "profile" not in stored:
@@ -353,6 +380,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
     result, selected = corroborate(ranked[offset:offset + limit], ambiguous)
     for film in result:
         film.pop("_checked", None)
+        excerpt(film, clues)
     unstable = incomplete or bool(failed)
     issues.extend(selected)
     if issues:
@@ -386,12 +414,14 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
                              min_year: int | None = None, max_year: int | None = None,
                              director: str = "", actor: str = "", shown: list[str] | None = None,
                              exclude_more: list[str] | None = None, page: int = 1,
-                             brief: bool = False) -> dict[str, Any]:
+                             brief: bool = False, clues: list[str] | None = None) -> dict[str, Any]:
     """영화 1~12편을 입력 순서대로 확인합니다. compact=true는 줄거리를 생략합니다.
     다음 페이지는 해당 작품의 next_lookup으로 titles와 page만 바꿔 다시 조회합니다.
     추천 후보는 recommendation=true로 확인합니다. use_profile도 켜면 저장한 추천 조건을 적용합니다.
     review는 현재 응답에서 줄거리가 빠졌거나 작품의 연도를 대조할 필요가 있는 후보를 표시합니다.
     """
+    if clues is not None and (not recommendation or compact):
+        return dict(status="invalid_filter", message="줄거리 단서는 추천 후보 확인 시 compact를 끄고 사용하세요.")
     if not titles or len(titles) > 12 or any(not key(t) or len(t) > 160 for t in titles):
         return dict(status="invalid_filter", message="영화 제목을 1개 이상 12개 이하로 입력하세요.")
     if not 1 <= page <= 50 or (page != 1 and len(titles) != 1):
@@ -412,7 +442,7 @@ def check_availability_batch(titles: list[str], subscriptions: list[str] | None 
 
     def check(title):
         response = find_movies(subscriptions=subscriptions, title=title, limit=15, page=page,
-                               exact_only=True,
+                               exact_only=True, clues=clues,
                                kinolights_ids=kinolights_ids, compact=compact,
                                genres=genres, avoid_genres=avoid_genres, watched=watched,
                                max_minutes=max_minutes, min_year=min_year, max_year=max_year,
@@ -548,6 +578,7 @@ if __name__ == "__main__":
     mode.add_argument("--details", metavar="TITLE")
     mode.add_argument("--cache", choices=["status", "clear"])
     p.add_argument("--recommendation", action="store_true")
+    p.add_argument("--clues", nargs="+", help="긴 줄거리에서 확인할 표현 1~5개")
     p.add_argument("--cards", action="store_true")
     p.add_argument("--reasons", nargs="+")
     p.add_argument("--years", nargs="+", type=int)
@@ -615,6 +646,8 @@ if __name__ == "__main__":
     action = args.pop("profile")
     if (titles or action) and args["prefer_genres"]:
         p.error("--prefer-genres는 추천 검색에서만 사용하세요.")
+    if action and args["clues"]:
+        p.error("--profile에는 --clues를 사용할 수 없습니다.")
     if action and (args["director"] or args["actor"]):
         p.error("인물 조건은 영화 검색에서만 사용하세요.")
     if (titles or action) and args["offset"]:
@@ -638,7 +671,8 @@ if __name__ == "__main__":
             p.error("--titles에는 --limit을 사용할 수 없습니다.")
         output = check_availability_batch(titles, args["subscriptions"], args["kinolights_ids"],
                                           args["use_profile"], args["compact"], recommendation,
-                                          page=args["page"], brief=brief, **{k: args[k] for k in filters})
+                                          page=args["page"], brief=brief, clues=args["clues"],
+                                          **{k: args[k] for k in filters})
     else:
         output = find_movies(**args)
     print(json.dumps(output, ensure_ascii=False, indent=None if args["compact"] or brief else 2,

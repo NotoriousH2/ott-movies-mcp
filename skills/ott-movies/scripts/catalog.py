@@ -102,6 +102,7 @@ def movie(title, original, year, minutes, genres, overview, rating, links, sourc
     return dict(title=title, original_title=original, year=int(year) if year else None,
                 minutes=minutes, genres=list(dict.fromkeys(genres)), overview=overview[:160],
                 overview_truncated=len(overview) > 160,
+                **({"_synopsis": overview[:4097]} if len(overview) > 160 else {}),
                 imdb=rating, streaming={SERVICES[c][0]: watch_link(c, link) or source for c, link in links.items()},
                 sources=[source])
 
@@ -137,7 +138,7 @@ def justwatch(codes, title, genres, max_minutes, min_year, max_year, *, day=None
     if day:
         variables["day"] = day
     body = json.dumps({"query": query, "variables": variables}).encode()
-    data = cached(b"overview2:" + today().encode() + body, lambda: _offers(body, codes, day, ending))
+    data = cached(b"overview3:" + today().encode() + body, lambda: _offers(body, codes, day, ending))
     return Page(**data[0]) if data else Page([], False)
 
 
