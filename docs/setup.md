@@ -163,14 +163,15 @@ python skills/ott-movies/scripts/movies.py --subscriptions 왓챠 티빙 --genre
 
 ## 추천 화면 열기
 
-스킬 폴더에서 다음 명령을 실행합니다.
+대화에서는 원하는 분위기만 말해도 됩니다.
+아래는 에이전트가 검색 후 실행하는 명령을 직접 확인할 때 사용하는 예시입니다.
 
 ```sh
-python scripts/movies.py --subscriptions 왓챠 티빙 --director 봉준호 --actor 송강호 --compact
-python scripts/movies.py --subscriptions 왓챠 티빙 --cards --titles 기생충 괴물 --years 2019 2006
+python scripts/movies.py --subscriptions 왓챠 티빙 --titles 인셉션 "멀홀랜드 드라이브" "퍼펙트 블루"
+python scripts/movies.py --subscriptions 왓챠 티빙 --cards --titles 인셉션 "멀홀랜드 드라이브" --years 2010 2001
 ```
 
-첫 번째 명령은 크레딧을 확인합니다.
+첫 번째 명령은 후보별 구독 여부와 개봉연도를 확인합니다.
 두 번째 명령은 구독에 포함된 작품으로 HTML 파일을 만듭니다.
 `path`에 표시된 파일을 브라우저에서 엽니다.
 제목마다 다른 추천 이유를 표시하려면 `--reasons "첫 번째 이유" "두 번째 이유"`를 추가하세요.

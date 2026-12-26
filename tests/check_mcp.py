@@ -14,11 +14,16 @@ async def main(home):
     params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "server.py")],
                                    env={"OTT_MOVIES_HOME": home, "OTT_MOVIES_CACHE": "1"})
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
-        await session.initialize()
+        init = await session.initialize()
+        assert "check_availability_batch" in init.instructions and "create_movie_page" in init.instructions
         tools = await session.list_tools()
         names = {t.name for t in tools.tools}
         assert {"movie_options", "find_movies", "check_availability_batch", "create_movie_page"} <= names
         assert (await session.get_prompt("movie_night")).messages
+        theme = "꿈과 현실의 경계가 모호한 영화"
+        prompt = await session.get_prompt("movie_night", arguments={"theme": theme})
+        text = prompt.messages[0].content.text
+        assert theme in text and "check_availability_batch" in text and "create_movie_page" in text
 
         async def call(name, **kwargs):
             result = await session.call_tool(name, kwargs)
@@ -54,6 +59,18 @@ async def main(home):
                           subscriptions=["티빙", "왓챠", "넷플릭스"], reasons=["봉준호 감독의 영화"])
         assert page["status"] == "ok" and Path(page["path"]).is_file()
         assert "봉준호 감독의 영화" in Path(page["path"]).read_text("utf8")
+        # Simulate the agent's candidates. Availability and years come from the live catalog.
+        services = ["넷플릭스", "왓챠", "티빙"]
+        candidates = await call("check_availability_batch", subscriptions=services,
+                                titles=["인셉션", "멀홀랜드 드라이브", "퍼펙트 블루", "이터널 선샤인"])
+        picks = [m for row in candidates["results"] for m in row["movies"]
+                 if m.get("overview") and m["year"] and m["streaming"]][:3]
+        assert picks
+        cards = await call("create_movie_page", subscriptions=services,
+                           titles=[m["title"] for m in picks], years=[m["year"] for m in picks])
+        assert cards["titles"] == [m["title"] for m in picks]
+        assert "오늘의 추천 영화" in Path(cards["path"]).read_text("utf8")
+        print("Mood shortlist", cards["titles"])
         print("Batch", [(r["query"], r["status"]) for r in batch["results"]])
         selected = await find(subscriptions=["티빙", "넷플릭스", "왓챠"], director="봉준호",
                               actor="송강호", compact=True)

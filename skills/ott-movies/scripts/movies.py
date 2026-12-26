@@ -151,6 +151,7 @@ def find_movies(subscriptions: list[str] | None = None, title: str = "",
                 days: int = 7, page: int = 1,
                 director: str = "", actor: str = "", compact: bool = False) -> dict[str, Any]:
     """한국 구독 영화 검색. 제목을 비우면 추천. 구독 OTT를 모르면 반환된 question을 먼저 묻는다.
+    분위기 요청은 에이전트가 해석하고 후보를 check_availability_batch로 확인합니다.
     title은 한국어, 영어, 원제를 지원합니다. match=similar는 오타 후보이므로 사용자에게 확인합니다.
     subscriptions는 서비스 이름 배열. genres는 하나 이상 일치, avoid_genres와 watched(제목)는 제외.
     연도와 분은 경계 포함, limit 1~15. 쿠팡플레이는 공개 순위에서 페이지당 최대 12건을 확인합니다.
@@ -347,7 +348,8 @@ def create_movie_page(titles: list[str], subscriptions: list[str] | None = None,
                       reasons: list[str] | None = None, heading: str = "오늘의 추천 영화",
                       years: list[int] | None = None, use_profile: bool = False,
                       kinolights_ids: list[int] | None = None) -> dict[str, Any]:
-    """요청한 1~6편의 구독 여부를 다시 확인해 로컬 HTML로 저장합니다. 포스터는 열 때 외부에서 읽습니다.
+    """추천을 마치면 에이전트가 검색에서 고른 1~6편을 titles에 넣습니다. 사용자에게 제목을 묻지 않습니다.
+    heading은 선택 사항입니다. 구독을 다시 확인해 로컬 HTML로 저장하고 포스터는 열 때 외부에서 읽습니다.
     reasons에는 제목 순서대로 추천 이유를 입력합니다. 동명 작품이면 years에 각 작품의 연도를 입력합니다.
     """
     from cards import save_page
