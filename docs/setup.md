@@ -1,55 +1,40 @@
 # OTT 영화 검색 환경 설정
 
-## 1. 설치
-
 Python 3.10 이상과 Git을 사용합니다.
-Codex에 서버를 등록하려면 Codex CLI가 필요합니다.
+에이전트가 지원하는 항목을 선택해 설치합니다.
+
+| 지원 기능 | 설치 항목 |
+| --- | --- |
+| Agent Skills와 로컬 Python 실행 | 스킬 폴더 |
+| 로컬 MCP 서버 실행(`stdio`) | MCP 서버 |
+| 두 기능 모두 지원 | 스킬 폴더와 MCP 서버 |
+
+## 1. 설치
 
 ```sh
 git clone https://github.com/NotoriousH2/ott-movies-mcp.git
 cd ott-movies-mcp
 ```
 
-### Codex 스킬 설치하기
+### 에이전트 스킬 설치하기
 
-스킬은 사용자의 요청을 검색 조건으로 변환하고 영화별로 추천 이유를 작성합니다.
-Codex 사용자 폴더에 스킬을 복사합니다.
+에이전트의 사용자 또는 프로젝트 스킬 폴더에 [ott-movies](../skills/ott-movies) 폴더 전체를 복사합니다.
 
-#### Windows PowerShell
-
-```powershell
-$skills = Join-Path $HOME ".codex/skills"
-New-Item -ItemType Directory -Force $skills | Out-Null
-if (!(Test-Path "$skills/ott-movies")) {
-    Copy-Item -Recurse skills/ott-movies $skills
-}
-```
-
-#### macOS, Linux
-
-```sh
-mkdir -p ~/.codex/skills
-if [ ! -e ~/.codex/skills/ott-movies ]; then
-    cp -R skills/ott-movies ~/.codex/skills/
-fi
-```
-
-같은 이름의 폴더가 있으면 복사를 생략합니다.
+- 이미 설치한 경우 복사 생략
+- `ott-movies` 안에 `SKILL.md`와 `scripts/`가 있는지 확인
 
 ### MCP 서버 등록하기
 
-먼저 `codex mcp get ott-movies`로 등록 상태를 확인합니다.
-이미 등록된 서버의 실행 경로가 올바르면 등록 명령을 생략합니다.
+등록된 `ott-movies` 서버의 실행 경로가 올바르면 이 절을 생략합니다.
+처음 등록할 때는 가상환경을 만들고 두 경로를 확인합니다.
 
 #### Windows PowerShell
 
 ```powershell
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements.txt
-$python = (Resolve-Path .venv/Scripts/python.exe).Path
-$server = (Resolve-Path server.py).Path
-codex.cmd mcp add ott-movies -- $python $server
-codex.cmd mcp get ott-movies
+(Resolve-Path .venv/Scripts/python.exe).Path
+(Resolve-Path server.py).Path
 ```
 
 #### macOS, Linux
@@ -57,28 +42,48 @@ codex.cmd mcp get ott-movies
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-codex mcp add ott-movies -- "$PWD/.venv/bin/python" "$PWD/server.py"
-codex mcp get ott-movies
+printf '%s\n' "$PWD/.venv/bin/python" "$PWD/server.py"
 ```
 
-`command`에는 가상환경의 Python 경로가 표시됩니다.
-`args`에는 [서버 파일](../server.py)의 절대 경로가 표시됩니다.
+#### 서버 설정
+
+| 항목 | 값 |
+| --- | --- |
+| 서버 이름 | `ott-movies` |
+| 통신 방식 | `stdio` |
+| 실행 명령(`command`) | 첫 번째 경로인 가상환경의 Python 실행 파일 |
+| 인자(`args`) | 두 번째 경로인 [서버 파일](../server.py)의 절대 경로 |
+
+`mcpServers` 형식을 사용하는 클라이언트의 설정 예시입니다.
+두 경로를 위에서 확인한 값으로 바꾸고 기존 서버 목록에 추가합니다.
+
+```json
+{
+  "mcpServers": {
+    "ott-movies": {
+      "command": "/path/to/ott-movies-mcp/.venv/bin/python",
+      "args": ["/path/to/ott-movies-mcp/server.py"]
+    }
+  }
+}
+```
 
 프로젝트 폴더를 이동한 경우 새 경로로 서버를 등록합니다.
 
 ## 2. 재시작
 
-등록한 MCP 서버 설정을 적용하려면 사용 중인 클라이언트를 재시작합니다.
+설치를 마치면 사용 중인 클라이언트를 재시작합니다.
 
 | 환경 | 재시작 방법 |
 | --- | --- |
-| Codex 앱 | 앱을 완전히 종료한 뒤 다시 실행 |
-| Codex CLI | 실행 중인 세션을 종료한 뒤 터미널에서 `codex` 실행 |
+| 데스크톱 앱 | 앱을 완전히 종료한 뒤 다시 실행 |
+| CLI | 실행 중인 세션을 종료한 뒤 터미널에서 에이전트를 다시 실행 |
 | IDE 확장 | 확장 또는 IDE 재시작 |
 
 ## 3. 연결 테스트
 
-재시작 후 새 대화에서 [연결 테스트 프롬프트](../README.md#3-연결-테스트)를 실행합니다.
+스킬만 설치한 경우 새 대화에서 [사용 예시](../README.md#사용-예시)로 동작을 확인합니다.
+MCP 서버를 등록한 경우 새 대화에서 [연결 테스트 프롬프트](../README.md#3-연결-테스트)를 실행합니다.
 도구 호출 기록에서 `ott-movies` 서버의 `find_movies`가 실행됐는지 확인합니다.
 
 | 확인 항목 | 기대 결과 |
@@ -92,26 +97,10 @@ codex mcp get ott-movies
 연결을 확인한 뒤 [영화 추천 예제](../README.md#사용-예시)를 실행합니다.
 실제 영화 정보를 조회할 때는 인터넷 연결이 필요합니다.
 
-## 다른 MCP 클라이언트
-
-서버는 표준 입출력 방식인 `stdio`로 통신합니다.
-클라이언트의 설정에 맞게 두 경로를 지정합니다.
-
-```json
-{
-  "mcpServers": {
-    "ott-movies": {
-      "command": "/path/to/ott-movies-mcp/.venv/bin/python",
-      "args": ["/path/to/ott-movies-mcp/server.py"]
-    }
-  }
-}
-```
-
 ## 개발자 테스트
 
 아래 테스트는 별도 프로세스에서 실행합니다.
-현재 Codex 대화의 도구 연결은 [연결 테스트](#3-연결-테스트)에서 확인합니다.
+현재 대화의 도구 연결은 [연결 테스트](#3-연결-테스트)에서 확인합니다.
 
 프로젝트 폴더에서 가상환경을 활성화합니다.
 
