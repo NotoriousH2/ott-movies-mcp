@@ -96,6 +96,9 @@ body[data-mode=compare] .trailer{bottom:6px;right:5px;font-size:11px;padding:7px
 body[data-mode=compare] .watch{font-size:12px;padding:6px;overflow-wrap:anywhere}
 body[data-mode=compare] .choose{font-size:13px;padding:10px 4px}
 }
+.quick{position:absolute;right:14px;top:62px;background:#ff674e;color:#200f0c;font-weight:bold}
+.quick:not(:focus-visible){clip-path:inset(50%);pointer-events:none}
+.quick:hover{background:#ff927f}
 </style>
 </head>
 <body>
@@ -108,6 +111,12 @@ const hint = document.querySelector("#hint")
 const compare = document.querySelector("#compare")
 const reset = document.querySelector("#reset")
 const heading = document.querySelector("h1")
+const home = document.querySelector("#home")
+home.addEventListener("click", () => changeView("browse"))
+const shortcut = document.createElement("button")
+shortcut.className = "quick"
+shortcut.textContent = "두 편 비교 바로가기"
+shortcut.addEventListener("click", () => compare.click())
 const initial = heading.textContent
 const selected = new Set()
 let filter = 0
@@ -131,6 +140,12 @@ function render() {
     toggle.textContent = selected.has(card) ? "✓ 선택됨" : "＋ 비교"
     toggle.disabled = selected.size === 2 && !selected.has(card)
     card.querySelector(".choose").hidden = !choosing
+  }
+  home.hidden = mode !== "picked"
+  shortcut.remove()
+  if (browse && selected.size === 2) {
+    const lastSelected = [...selected][1]
+    lastSelected.querySelector(".toggle").after(shortcut)
   }
   compare.hidden = !browse
   compare.disabled = selected.size !== 2
